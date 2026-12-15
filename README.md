@@ -3,13 +3,19 @@
 Навчальний проєкт: відтворення логіки Ring-Con (гнучкий контролер із Ring Fit Adventure) у симуляторі Wokwi.
 Залізо — STM32F103C8T6 Blue Pill, без HAL/CubeMX/libc, пряма робота з регістрами.
 
-## Що вже працює (етап 1)
+## Що вже працює (етап 2)
 
 - Читання слайдер-потенціометра через `ADC1` (channel 0, `PA0`).
 - Автокалібрування нейтрального положення при старті (середнє 32 семплів).
-- Перетворення сирого ADC `0..4095` у двоспрямований згин `-1000..+1000`.
-- Визначення стану з гістерезисом: `NEUTRAL`, `SQUEEZE` (вліво/менше центру), `PULL` (вправо/більше центру).
-- Вивід у Serial Monitor кожні 200 мс + події зміни стану.
+- Ковзне середнє (8 семплів) для придушення шуму/різких сплесків.
+- Перетворення відфільтрованого ADC у двоспрямований згин `-1000..+1000`.
+- Визначення стану з гістерезисом: `NEUTRAL`, `SQUEEZE` (вліво), `PULL` (вправо).
+- Лічильник повторень: події `SQUEEZE_START` / `SQUEEZE_END`, `completed_reps`, час утримання в мс.
+- Проста гра «зарядити й атакувати»:
+  - тримаєш `SQUEEZE` до 1 с — заряд зростає до 100%;
+  - відпустив після ≥300 мс — `ATTACK!` на `charge_ms / 100` очок (3..10);
+  - коротше — `MISS!`.
+- Вивід у Serial Monitor кожні 200 мс + події/події гри.
 - Вбудований LED `PC13` світиться, коли стан не `NEUTRAL`.
 
 ## Збірка прошивки
@@ -28,38 +34,53 @@ cmake --build build_arm
    `wokwi.toml` вказує на `../build_arm/firmware.elf`, а `diagram.json` — на Blue Pill + слайдер.
 3. Відкрити Serial Monitor (115200 бод). При старті слайдер має бути приблизно посередині (значення 512 у діаграмі).
 4. Керування слайдером: клікнути на нього, далі `Left/Right` (точно), `PageUp/PageDown` (грубо), `Home/End` (крайні положення).
-   - Вліво від центру → `SQUEEZE`
+   - Вліво від центру → `SQUEEZE` (утримуй для заряду)
    - Вправо від центру → `PULL`
    - Біля центру → `NEUTRAL`
+5. Спробуй гру: потягни слайдер вліво (`SQUEEZE`), потримай 0.5–1 с, відпусти в центр — побачиш `SQUEEZE_END`, `REP #1` та `ATTACK! +... score=...`.
+   Коротке утримання (<300 мс) дає `MISS!`.
 
-Очікуваний вивід:
+Приклад виводу:
 
 ```text
 RingConController booted (STM32F103 Bare-Metal)
 Calibrated neutral ADC=2048
-Move slider: left = SQUEEZE, right = PULL
-raw=2048 bend=0 state=NEUTRAL
+Hold SQUEEZE to charge, release to ATTACK
+raw=2048 filt=2048 bend=0 state=NEUTRAL charge=0% reps=0 score=0
 EVENT: -> SQUEEZE
-raw=1248 bend=-390 state=SQUEEZE
+SQUEEZE_START
+raw=1248 filt=1348 bend=-341 state=SQUEEZE charge=42% reps=0 score=0
+SQUEEZE_END  REP #1 held=500ms
+EVENT: -> NEUTRAL
+ATTACK! +7 score=7
 ```
 
 ## Тести логіки на ПК
 
 ```bash
 gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Core firmware/Core/ring_input.c tests/test_ring_input.c -o build/test_ring_input
+gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Core firmware/Core/ring_rep.c tests/test_ring_rep.c -o build/test_ring_rep
+gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Core firmware/Core/ring_game.c tests/test_ring_game.c -o build/test_ring_game
+
 ./build/test_ring_input
+./build/test_ring_rep
+./build/test_ring_game
 ```
+
+(На Windows `./build/test_...` запускає `.exe`; можна писати `./build/test_ring_input.exe`.)
 
 ## Структура
 
 | Файл | Призначення |
 |------|-------------|
-| `firmware/Core/ring_input.{c,h}` | Платформо-незалежна обробка ADC → згин → стан |
+| `firmware/Core/ring_input.{c,h}` | Ковзне середнє, ADC → згин → стан з гістерезисом |
+| `firmware/Core/ring_rep.{c,h}` | Події `SQUEEZE_START/END`, лічильник повторень |
+| `firmware/Core/ring_game.{c,h}` | Гра «зарядити й атакувати»: заряд, очки, промахи |
 | `firmware/Core/main.c` | Калібрування, цикл опитування, вивід, LED |
 | `firmware/Drivers/stm32f103_hal_bare.{c,h}` | GPIO, ADC1, USART1, SysTick, WFI |
 | `firmware/Drivers/stm32f103_regs.h` | Регістри STM32F103 |
 | `startup_stm32f103xb.s`, `linker.ld` | Старт і карта пам’яті |
-| `tests/test_ring_input.c` | Host-тести логіки |
+| `tests/test_*.c` | Host-тести логіки |
 | `wokwi/` | Конфіг і схема Wokwi |
 
 ## Обмеження Wokwi для STM32F103C8
@@ -70,6 +91,6 @@ gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Core firmware/Core/ring_input.c
 
 ## Наступні етапи
 
-1. Фільтр сигналу (ковзне середнє), лічильник повторень і події `START/END`.
-2. Проста гра/тренування в Serial Monitor (зарядити → атакувати, рахунок).
-3. MPU6050 по I2C (`PB6`/`PB7`) для визначення руху.
+1. Ускладнити гру: цілі, таймер раунду, реакція на `PULL`.
+2. MPU6050 по I2C (`PB6`/`PB7`) для визначення руху.
+3. Красивіший вивід (OLED або додаткові LED).

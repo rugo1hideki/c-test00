@@ -1,14 +1,31 @@
 #include "ring_input.h"
 
 void ring_input_init(RingInput *input, uint16_t center_raw) {
-    input->center_raw    = center_raw;
+    input->center_raw = center_raw;
+    for (uint32_t i = 0U; i < RING_FILTER_WINDOW; i++) {
+        input->filter_samples[i] = center_raw;
+    }
+    input->filter_sum    = (uint32_t)center_raw * RING_FILTER_WINDOW;
+    input->filter_index  = 0U;
+    input->filtered_raw  = center_raw;
     input->bend          = 0;
     input->state         = RING_STATE_NEUTRAL;
     input->state_changed = false;
 }
 
 void ring_input_update(RingInput *input, uint16_t raw) {
-    int32_t delta = (int32_t)raw - (int32_t)input->center_raw;
+    /* Moving-average filter over the last RING_FILTER_WINDOW raw samples. */
+    input->filter_sum -= input->filter_samples[input->filter_index];
+    input->filter_samples[input->filter_index] = raw;
+    input->filter_sum += raw;
+    input->filter_index++;
+    if (input->filter_index >= RING_FILTER_WINDOW) {
+        input->filter_index = 0U;
+    }
+
+    input->filtered_raw = (uint16_t)(input->filter_sum / RING_FILTER_WINDOW);
+
+    int32_t delta = (int32_t)input->filtered_raw - (int32_t)input->center_raw;
     int32_t bend  = (delta * (int32_t)RING_BEND_MAX) / RING_ADC_FULL_SCALE;
 
     if (bend < RING_BEND_MIN) {

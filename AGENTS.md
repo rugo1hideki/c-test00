@@ -7,7 +7,11 @@ Bare-metal STM32F103C8T6 (Blue Pill) Ring-Con simulator project. No HAL/CMSIS/li
 Host logic tests (plain `gcc`; produces `.exe` on Windows):
 ```bash
 gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Core firmware/Core/ring_input.c tests/test_ring_input.c -o build/test_ring_input
+gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Core firmware/Core/ring_rep.c tests/test_ring_rep.c -o build/test_ring_rep
+gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Core firmware/Core/ring_game.c tests/test_ring_game.c -o build/test_ring_game
 ./build/test_ring_input
+./build/test_ring_rep
+./build/test_ring_game
 ```
 
 Firmware build (requires `arm-none-eabi-gcc` + Ninja):
@@ -19,10 +23,12 @@ Outputs `build_arm/firmware.elf`, `.bin`, `.hex`, `firmware.map`. `wokwi/wokwi.t
 
 ## Architecture
 
-- `firmware/Core/ring_input.{c,h}`: pure platform-independent signal processing: raw ADC → signed `bend` (−1000..+1000) → `RingState` (`NEUTRAL`/`SQUEEZE`/`PULL`) with enter/release hysteresis. Keep free of MCU headers so host tests compile.
-- `firmware/Core/main.c`: ADC calibration (average 32 samples at startup), 20 ms sampling, 200 ms serial report, LED on while not neutral. `state_changed` is true only for the update that changed state.
+- `firmware/Core/ring_input.{c,h}`: pure platform-independent signal path: 8-sample moving average → signed `bend` (−1000..+1000) → `RingState` (`NEUTRAL`/`SQUEEZE`/`PULL`) with enter(300)/release(120) hysteresis. Struct exposes `filtered_raw`. Keep MCU headers out so host tests compile.
+- `firmware/Core/ring_rep.{c,h}`: detects squeeze edges; returns `RING_EVENT_SQUEEZE_START/END`, counts completed reps and hold duration. Time math uses unsigned subtraction (wrap-safe).
+- `firmware/Core/ring_game.{c,h}`: "charge & release" game. Squeezing accumulates `charge_ms` up to 1000; on release ≥300 ms → `ATTACK` worth `charge_ms / 100` points, shorter → `MISS`. `ring_game_update` must be called every sample to accumulate charge.
+- `firmware/Core/main.c`: ADC calibration (average 32 samples at startup), 20 ms sampling, 200 ms report, LED on while not neutral, prints state/rep/game events over UART.
 - `firmware/Drivers/stm32f103_hal_bare.{c,h}`: board init + `board_adc1_read()`, UART helpers with bounded waits, SysTick 1 ms, active-low LED PC13, `wfi`.
-- Hardware mapping: slider/potentiometer `SIG` → `PA0` (ADC1_IN0, analog input), LED `PC13` active-low, USART1 TX `PA9` 115200 8N1 at 8 MHz HSI. `diagram.json` uses slider initial value 512 (center ≈ ADC 2048) and left = SQUEEZE, right = PULL.
+- Hardware mapping: slider `SIG` → `PA0` (ADC1_IN0), LED `PC13` active-low, USART1 TX `PA9` 115200 8N1 at 8 MHz HSI. Wokwi diagram slider initial value 512, placed left of the board so wiring is visible.
 - `startup_stm32f103xb.s` + `linker.ld`: copied from SmartButtonController; Flash 64K @ 0x08000000, RAM 20K @ 0x20000000. If adding IRQ handlers, add vectors in startup and update NVIC init.
 - CMake explicitly lists sources and include dirs `firmware/Core`, `firmware/Drivers`; add new `.c` files there.
 

@@ -1,4 +1,6 @@
+#include "ring_game.h"
 #include "ring_input.h"
+#include "ring_rep.h"
 #include "stm32f103_hal_bare.h"
 
 #define CALIBRATION_SAMPLES 32U
@@ -30,14 +32,19 @@ int main(void) {
 
     uint16_t center_raw = (uint16_t)(sum / count);
     RingInput ring;
+    RingRepCounter reps;
+    RingGame game;
+
+    uint32_t now = board_millis();
     ring_input_init(&ring, center_raw);
+    ring_rep_init(&reps);
+    ring_game_init(&game, now);
 
     uart1_write_str("Calibrated neutral ADC=");
     uart1_write_uint(center_raw);
-    uart1_write_str("\r\nMove slider: left = SQUEEZE, right = PULL\r\n");
+    uart1_write_str("\r\nHold SQUEEZE to charge, release to ATTACK\r\n");
 
     uint16_t last_raw = center_raw;
-    uint32_t now = board_millis();
     uint32_t last_sample_ms = now;
     uint32_t last_report_ms = now;
 
@@ -50,12 +57,37 @@ int main(void) {
             if (board_adc1_read(&raw)) {
                 last_raw = raw;
                 ring_input_update(&ring, raw);
+
+                RingEvent rep_event = ring_rep_update(&reps, ring.state, now);
+                RingGameEvent game_event = ring_game_update(
+                    &game, ring.state == RING_STATE_SQUEEZE, now);
+
                 board_led_set(ring.state != RING_STATE_NEUTRAL);
 
                 if (ring.state_changed) {
                     uart1_write_str("EVENT: -> ");
                     uart1_write_str(ring_state_name(ring.state));
                     uart1_write_str("\r\n");
+                }
+
+                if (rep_event == RING_EVENT_SQUEEZE_START) {
+                    uart1_write_str("SQUEEZE_START\r\n");
+                } else if (rep_event == RING_EVENT_SQUEEZE_END) {
+                    uart1_write_str("SQUEEZE_END  REP #");
+                    uart1_write_uint(reps.completed_reps);
+                    uart1_write_str(" held=");
+                    uart1_write_uint(reps.squeeze_hold_ms);
+                    uart1_write_str("ms\r\n");
+                }
+
+                if (game_event == RING_GAME_EVENT_ATTACK) {
+                    uart1_write_str("ATTACK! +");
+                    uart1_write_uint(game.last_points);
+                    uart1_write_str(" score=");
+                    uart1_write_uint(game.score);
+                    uart1_write_str("\r\n");
+                } else if (game_event == RING_GAME_EVENT_MISS) {
+                    uart1_write_str("MISS! hold SQUEEZE longer\r\n");
                 }
             }
         }
@@ -64,10 +96,18 @@ int main(void) {
             last_report_ms = now;
             uart1_write_str("raw=");
             uart1_write_uint(last_raw);
+            uart1_write_str(" filt=");
+            uart1_write_uint(ring.filtered_raw);
             uart1_write_str(" bend=");
             uart1_write_int(ring.bend);
             uart1_write_str(" state=");
             uart1_write_str(ring_state_name(ring.state));
+            uart1_write_str(" charge=");
+            uart1_write_uint(ring_game_charge_percent(&game));
+            uart1_write_str("% reps=");
+            uart1_write_uint(reps.completed_reps);
+            uart1_write_str(" score=");
+            uart1_write_uint(game.score);
             uart1_write_str("\r\n");
         }
 
