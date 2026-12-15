@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "author": "RingConController",
+  "editor": "wokwi",
+  "serialMonitor": { "display": "always", "newline": "lf" },
+  "parts": [
+    { "type": "board-stm32-bluepill", "id": "bluepill", "top": 0, "left": 0, "attrs": {} },
+    {
+      "type": "wokwi-slide-potentiometer",
+      "id": "ring",
+      "top": 120,
+      "left": -200,
+      "attrs": { "value": "512", "travelLength": "60" }
+    }
+  ],
+  "connections": [
+    [ "ring:VCC", "bluepill:3V3.1", "red", [] ],
+    [ "ring:GND", "bluepill:GND.1", "black", [] ],
+    [ "ring:SIG", "bluepill:A0", "green", [] ],
+    [ "bluepill:A9", "$serialMonitor:RX", "green", [] ]
+  ],
+  "dependencies": {}
+}

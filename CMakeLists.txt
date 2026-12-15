@@ -1,0 +1,52 @@
+cmake_minimum_required(VERSION 3.20)
+project(RingConController C ASM)
+
+set(CMAKE_C_STANDARD 11)
+set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+set(MCU_FLAGS
+    -mcpu=cortex-m3
+    -mthumb
+    -mfloat-abi=soft
+)
+
+add_executable(firmware.elf
+    firmware/Core/main.c
+    firmware/Core/ring_input.c
+    firmware/Drivers/stm32f103_hal_bare.c
+    startup_stm32f103xb.s
+)
+
+target_include_directories(firmware.elf PRIVATE
+    firmware/Core
+    firmware/Drivers
+)
+
+target_compile_options(firmware.elf PRIVATE
+    ${MCU_FLAGS}
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Wconversion
+    -ffreestanding
+    -ffunction-sections
+    -fdata-sections
+    -Og
+    -g3
+)
+
+target_link_options(firmware.elf PRIVATE
+    ${MCU_FLAGS}
+    -T${CMAKE_SOURCE_DIR}/linker.ld
+    -nostdlib
+    -Wl,--gc-sections
+    -Wl,-Map=${CMAKE_BINARY_DIR}/firmware.map
+)
+
+add_custom_command(TARGET firmware.elf POST_BUILD
+    COMMAND ${CMAKE_OBJCOPY} -O binary $<TARGET_FILE:firmware.elf> ${CMAKE_BINARY_DIR}/firmware.bin
+    COMMAND ${CMAKE_OBJCOPY} -O ihex   $<TARGET_FILE:firmware.elf> ${CMAKE_BINARY_DIR}/firmware.hex
+    COMMAND ${CMAKE_SIZE} $<TARGET_FILE:firmware.elf>
+    COMMENT "Generated firmware.bin / firmware.hex and printed section sizes"
+)
