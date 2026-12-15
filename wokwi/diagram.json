@@ -8,8 +8,8 @@
     {
       "type": "wokwi-slide-potentiometer",
       "id": "ring",
-      "top": 120,
-      "left": -200,
+      "top": 60,
+      "left": -380,
       "attrs": { "value": "512", "travelLength": "60" }
     }
   ],
