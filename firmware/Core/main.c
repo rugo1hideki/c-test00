@@ -42,7 +42,9 @@ int main(void) {
 
     uart1_write_str("Calibrated neutral ADC=");
     uart1_write_uint(center_raw);
-    uart1_write_str("\r\nHold SQUEEZE to charge, release to ATTACK\r\n");
+    uart1_write_str("\r\nSQUEEZE hold+release = ATTACK; PULL hold+release = GUARD\r\n");
+    uart1_write_str("Round: 30s, target 30 points\r\n");
+    uart1_write_str("--- ROUND 1 START ---\r\n");
 
     uint16_t last_raw = center_raw;
     uint32_t last_sample_ms = now;
@@ -58,9 +60,11 @@ int main(void) {
                 last_raw = raw;
                 ring_input_update(&ring, raw);
 
+                bool squeezing = (ring.state == RING_STATE_SQUEEZE);
+                bool pulling   = (ring.state == RING_STATE_PULL);
+
                 RingEvent rep_event = ring_rep_update(&reps, ring.state, now);
-                RingGameEvent game_event = ring_game_update(
-                    &game, ring.state == RING_STATE_SQUEEZE, now);
+                RingGameResult game_result = ring_game_update(&game, squeezing, pulling, now);
 
                 board_led_set(ring.state != RING_STATE_NEUTRAL);
 
@@ -80,14 +84,38 @@ int main(void) {
                     uart1_write_str("ms\r\n");
                 }
 
-                if (game_event == RING_GAME_EVENT_ATTACK) {
+                if (game_result.attack) {
                     uart1_write_str("ATTACK! +");
                     uart1_write_uint(game.last_points);
                     uart1_write_str(" score=");
                     uart1_write_uint(game.score);
+                    uart1_write_str("/");
+                    uart1_write_uint(RING_GAME_TARGET_SCORE);
                     uart1_write_str("\r\n");
-                } else if (game_event == RING_GAME_EVENT_MISS) {
+                } else if (game_result.miss) {
                     uart1_write_str("MISS! hold SQUEEZE longer\r\n");
+                }
+
+                if (game_result.guard) {
+                    uart1_write_str("GUARD! +");
+                    uart1_write_uint(game.last_points);
+                    uart1_write_str(" score=");
+                    uart1_write_uint(game.score);
+                    uart1_write_str("/");
+                    uart1_write_uint(RING_GAME_TARGET_SCORE);
+                    uart1_write_str("\r\n");
+                }
+
+                if (game_result.round_end) {
+                    uart1_write_str("--- ROUND END: ");
+                    uart1_write_str(game_result.round_won ? "WON" : "LOST");
+                    uart1_write_str(" best=");
+                    uart1_write_uint(game.best_score);
+                    uart1_write_str(" level=");
+                    uart1_write_uint(game.level);
+                    uart1_write_str(" ---\r\n--- ROUND ");
+                    uart1_write_uint(game.round);
+                    uart1_write_str(" START ---\r\n");
                 }
             }
         }
@@ -104,10 +132,16 @@ int main(void) {
             uart1_write_str(ring_state_name(ring.state));
             uart1_write_str(" charge=");
             uart1_write_uint(ring_game_charge_percent(&game));
-            uart1_write_str("% reps=");
-            uart1_write_uint(reps.completed_reps);
-            uart1_write_str(" score=");
+            uart1_write_str("% left=");
+            uart1_write_uint(ring_game_time_left_ms(&game) / 1000U);
+            uart1_write_str("s score=");
             uart1_write_uint(game.score);
+            uart1_write_str("/");
+            uart1_write_uint(RING_GAME_TARGET_SCORE);
+            uart1_write_str(" lvl=");
+            uart1_write_uint(game.level);
+            uart1_write_str(" reps=");
+            uart1_write_uint(reps.completed_reps);
             uart1_write_str("\r\n");
         }
 

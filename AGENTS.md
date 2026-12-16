@@ -25,7 +25,10 @@ Outputs `build_arm/firmware.elf`, `.bin`, `.hex`, `firmware.map`. `wokwi/wokwi.t
 
 - `firmware/Core/ring_input.{c,h}`: pure platform-independent signal path: 8-sample moving average → signed `bend` (−1000..+1000) → `RingState` (`NEUTRAL`/`SQUEEZE`/`PULL`) with enter(300)/release(120) hysteresis. Struct exposes `filtered_raw`. Keep MCU headers out so host tests compile.
 - `firmware/Core/ring_rep.{c,h}`: detects squeeze edges; returns `RING_EVENT_SQUEEZE_START/END`, counts completed reps and hold duration. Time math uses unsigned subtraction (wrap-safe).
-- `firmware/Core/ring_game.{c,h}`: "charge & release" game. Squeezing accumulates `charge_ms` up to 1000; on release ≥300 ms → `ATTACK` worth `charge_ms / 100` points, shorter → `MISS`. `ring_game_update` must be called every sample to accumulate charge.
+- `firmware/Core/ring_game.{c,h}`: "charge, attack, guard" game. Returns a `RingGameResult` struct (flags `attack`/`miss`/`guard`/`round_end`/`round_won`) so one update can report several things.
+  - SQUEEZE: charge up to 1000 ms; release ≥300 ms → ATTACK worth `charge_ms / 100` points (3..10), shorter → MISS.
+  - PULL: hold ≥300 ms then release → GUARD +2 points; shorter ignored.
+  - Round: 30 s, target 30 points; round end resets score and increments level on win, tracks `best_score`. Call every sample to accumulate timers.
 - `firmware/Core/main.c`: ADC calibration (average 32 samples at startup), 20 ms sampling, 200 ms report, LED on while not neutral, prints state/rep/game events over UART.
 - `firmware/Drivers/stm32f103_hal_bare.{c,h}`: board init + `board_adc1_read()`, UART helpers with bounded waits, SysTick 1 ms, active-low LED PC13, `wfi`.
 - Hardware mapping: slider `SIG` → `PA0` (ADC1_IN0), LED `PC13` active-low, USART1 TX `PA9` 115200 8N1 at 8 MHz HSI. Wokwi diagram slider initial value 512, placed left of the board so wiring is visible.

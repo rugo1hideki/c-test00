@@ -8,35 +8,56 @@
 #define RING_GAME_MAX_CHARGE_MS 1000U
 /* Shorter squeeze produces a miss instead of an attack. */
 #define RING_GAME_MIN_CHARGE_MS 300U
+/* Hold pull for at least this long, then release, to score a guard. */
+#define RING_GAME_MIN_PULL_MS   300U
+#define RING_GAME_GUARD_POINTS  2U
 
-typedef enum {
-    RING_GAME_EVENT_NONE = 0,
-    RING_GAME_EVENT_ATTACK,
-    RING_GAME_EVENT_MISS
-} RingGameEvent;
+/* Round lasts 30 seconds; reaching the target score wins the round. */
+#define RING_GAME_ROUND_MS      30000U
+#define RING_GAME_TARGET_SCORE  30U
 
 typedef struct {
-    bool charging;
+    bool attack;
+    bool miss;
+    bool guard;
+    bool round_end;
+    bool round_won;
+} RingGameResult;
+
+typedef struct {
     uint32_t last_update_ms;
-    uint32_t charge_ms;      /* 0 .. RING_GAME_MAX_CHARGE_MS */
+    uint32_t round_elapsed_ms;
+
+    bool charging;
+    uint32_t charge_ms;     /* 0 .. RING_GAME_MAX_CHARGE_MS */
+
+    bool pulling;
+    uint32_t pull_ms;       /* 0 .. RING_GAME_MIN_PULL_MS (capped) */
+
     uint32_t last_points;
-    uint32_t score;
+    uint32_t score;         /* current round score */
+    uint32_t best_score;
+    uint32_t level;
+    uint32_t round;
     uint32_t attacks;
     uint32_t misses;
+    uint32_t guards;
 } RingGame;
 
 void ring_game_init(RingGame *game, uint32_t now_ms);
 
 /**
- * @brief Simple "charge and release" mini-game.
+ * @brief "Charge, attack, guard" mini-game with rounds and targets.
  *
- * While squeezing, charge grows with elapsed time up to MAX_CHARGE_MS.
- * On release: charge >= MIN_CHARGE_MS gives an ATTACK worth charge_ms / 100
- * points (3..10); shorter release is a MISS. Call every sample for accurate
- * charge timing.
+ * SQUEEZE: hold to charge; release after >= 300 ms -> ATTACK worth
+ * charge_ms / 100 points (3..10), shorter -> MISS.
+ * PULL: hold >= 300 ms then release -> GUARD +2 points.
+ * Round lasts 30 s; if score >= 30 the round is won and level increases.
+ * Call every sample for accurate charge/pull/timer timing.
  */
-RingGameEvent ring_game_update(RingGame *game, bool squeezing, uint32_t now_ms);
+RingGameResult ring_game_update(RingGame *game, bool squeezing, bool pulling, uint32_t now_ms);
 
 uint32_t ring_game_charge_percent(const RingGame *game);
+uint32_t ring_game_time_left_ms(const RingGame *game);
 
 #endif /* RING_GAME_H */
