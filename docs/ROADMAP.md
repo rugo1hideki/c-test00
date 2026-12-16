@@ -15,8 +15,8 @@
 
 ## Фаза 1. C та сучасний C++ (2–3 місяці)
 
-- [ ] Переписати `ring_motion` на C++20 (`ring_motion.hpp/.cpp`) + GoogleTest.
-- [ ] Переписати `ring_input`, `ring_rep`, `ring_game` на C++20.
+- [x] Переписати `ring_motion` на C++20 (`ring_motion.hpp/.cpp`) + GoogleTest; C-обгортка для `main.c`, збірка ARM з `-fno-exceptions -fno-rtti`.
+- [ ] Переписати `ring_input`, `ring_rep`, `ring_game` на C++20 (за тим самим зразком: C++ ядро + `extern "C"` обгортка).
 - [ ] `RingQueue` → застосувати в логіці (історія семплів) і додати тести з ASan/UBSan.
 - [ ] Розібратися з `constexpr`, `std::optional`, `std::span`, move-семантикою, `noexcept`.
 - [ ] Додати `clang-format` / `clang-tidy` (або `cppcheck`) у CI.

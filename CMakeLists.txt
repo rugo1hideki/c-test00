@@ -1,8 +1,11 @@
 cmake_minimum_required(VERSION 3.20)
-project(RingConController C ASM)
+project(RingConController C CXX ASM)
 
 set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
 # Cross-compiling with cmake/arm-none-eabi-toolchain.cmake builds the firmware.
@@ -19,7 +22,7 @@ if(CMAKE_CROSSCOMPILING)
         firmware/Core/ring_input.c
         firmware/Core/ring_rep.c
         firmware/Core/ring_game.c
-        firmware/Core/ring_motion.c
+        firmware/Core/ring_motion.cpp
         firmware/Drivers/stm32f103_hal_bare.c
         firmware/Drivers/i2c1.c
         firmware/Drivers/ssd1306.c
@@ -43,6 +46,14 @@ if(CMAKE_CROSSCOMPILING)
         -fdata-sections
         -Og
         -g3
+        # C++ is only used for pure logic: no exceptions, RTTI or hidden
+        # runtime tables, so the firmware still links with -nostdlib.
+        $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>
+        $<$<COMPILE_LANGUAGE:CXX>:-fno-rtti>
+        $<$<COMPILE_LANGUAGE:CXX>:-fno-threadsafe-statics>
+        $<$<COMPILE_LANGUAGE:CXX>:-fno-use-cxa-atexit>
+        $<$<COMPILE_LANGUAGE:CXX>:-fno-unwind-tables>
+        $<$<COMPILE_LANGUAGE:CXX>:-fno-asynchronous-unwind-tables>
     )
 
     target_link_options(firmware.elf PRIVATE
@@ -60,11 +71,6 @@ if(CMAKE_CROSSCOMPILING)
         COMMENT "Generated firmware.bin / firmware.hex and printed section sizes"
     )
 else()
-    enable_language(CXX)
-    set(CMAKE_CXX_STANDARD 20)
-    set(CMAKE_CXX_STANDARD_REQUIRED ON)
-    set(CMAKE_CXX_EXTENSIONS OFF)
-
     enable_testing()
     add_subdirectory(tests)
 endif()

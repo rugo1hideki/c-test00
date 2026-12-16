@@ -4,6 +4,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /* 7-bit address when AD0 is tied to GND (AD0 -> VCC gives 0x69). */
 #define MPU6050_ADDRESS 0x68U
 
@@ -29,5 +33,9 @@ bool mpu6050_init(void);
 
 /* Burst-read acceleration, temperature and rotation (14 bytes from 0x3B). */
 bool mpu6050_read(Mpu6050Sample *sample);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* MPU6050_H */

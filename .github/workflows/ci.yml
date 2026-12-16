@@ -30,7 +30,7 @@ jobs:
       - name: Install ARM toolchain and Ninja
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-arm-none-eabi ninja-build
+          sudo apt-get install -y gcc-arm-none-eabi g++-arm-none-eabi ninja-build
 
       - name: Configure firmware
         run: cmake -B build_arm -G Ninja "-DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi-toolchain.cmake"

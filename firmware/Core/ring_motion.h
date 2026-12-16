@@ -6,6 +6,10 @@
 
 #include "mpu6050.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /* Sum of |gyro x| + |gyro y| + |gyro z|, in raw LSB (131 LSB = 1 deg/s).
  * 150 deg/s starts a "shake", 60 deg/s ends it (hysteresis). */
 #define RING_MOTION_STRIKE_RAW  (150 * MPU6050_GYRO_LSB_PER_DPS)
@@ -33,5 +37,9 @@ bool ring_motion_update(RingMotion *motion, const Mpu6050Sample *sample, uint32_
 
 /* Current motion strength in deg/s (sum of the three axes). */
 uint32_t ring_motion_swing_dps(const RingMotion *motion);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* RING_MOTION_H */
