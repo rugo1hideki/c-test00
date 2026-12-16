@@ -136,31 +136,50 @@ ATTACK! +5 score=5/30
 STRIKE! #1 swing=50dps tilt=0
 ```
 
-## Тести логіки на ПК
+## Тести логіки на ПК (CMake + CTest + GoogleTest)
+
+Звичайна (не ARM) конфігурація CMake збирає лише host-тести; ARM-прошивка при цьому не чіпається
+(гілка `if(CMAKE_CROSSCOMPILING)` у `CMakeLists.txt`). Потрібні `cmake`, `ninja` і компілятор C++20
+(`g++` / MinGW). GoogleTest завантажується автоматично під час першого `configure` (потрібен інтернет).
 
 ```bash
-gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Core firmware/Core/ring_input.c tests/test_ring_input.c -o build/test_ring_input
-gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Core firmware/Core/ring_rep.c tests/test_ring_rep.c -o build/test_ring_rep
-gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Core firmware/Core/ring_game.c tests/test_ring_game.c -o build/test_ring_game
-gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Core -Ifirmware/Drivers firmware/Core/ring_motion.c tests/test_ring_motion.c -o build/test_ring_motion
-gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Drivers firmware/Drivers/ssd1306.c tests/test_ssd1306.c -o build/test_ssd1306
-
-./build/test_ring_input
-./build/test_ring_rep
-./build/test_ring_game
-./build/test_ring_motion
-./build/test_ssd1306
+cmake -B build_host -G Ninja -DCMAKE_BUILD_TYPE=Debug
+cmake --build build_host
+ctest --test-dir build_host --output-on-failure
 ```
 
-`test_ssd1306` підміняє `i2c1_write()` заглушкою, тому драйвер OLED перевіряється на ПК без заліза:
-перевіряються розмір і порядок транзакцій, кадр 128x64, шрифт (великі/малі літери, невідомі символи),
-вивід чисел (у т.ч. від’ємних) і те, що текст не виходить за правий край екрана.
+CTest запускає 14 тестів: 5 старих C-тестів (`ring_input`, `ring_rep`, `ring_game`, `ring_motion`, `ssd1306`)
+і 9 тестів GoogleTest для C++-модуля `ring_queue` (кожен `TEST(...)` — окремий тест).
 
-`test_ring_motion` перевіряє чисту логіку руху без заліза та без I2C: прямий нахил, нахил ±500,
-шумовий поріг, межі `-1000..+1000`, удар + cooldown, гістерезис (60/150 °/с), силу руху та `NULL`-аргументи.
+Що перевіряється:
+- `test_ssd1306` підміняє `i2c1_write()` заглушкою, тому драйвер OLED перевіряється без заліза:
+  розмір і порядок транзакцій, кадр 128x64, шрифт, вивід чисел (у т.ч. від’ємних), край екрана;
+- `test_ring_motion` — чиста логіка руху без I2C: нахил ±500, шумовий поріг, межі, удари + cooldown,
+  гістерезис (60/150 °/с), swing, `NULL`-аргументи;
+- `test_ring_queue` (C++20, GoogleTest) — шаблонна черга `ring::RingQueue<T, Capacity>` без динамічної памʼяті:
+  FIFO-порядок, переповнення, обхід по колу, `front()`, `clear()`, структури й move-only типи,
+  а також використання у `constexpr` (перевірка компілятором під час збірки).
+
 Драйвер MPU6050 (`mpu6050.c`) окремо на ПК не тестується — він лише читає регістри через `i2c1`.
+Старі команди ручного `gcc build/test_*` більше не потрібні, але окремі тести можна запускати так:
+`ctest --test-dir build_host -R ring_queue --output-on-failure` або `./build_host/tests/test_ring_queue`.
 
-(На Windows запускай відповідні `.exe`.)
+### C++-модуль `firmware/Core/ring_queue.hpp`
+
+Приклад сучасного C++ для вбудованих систем (C++20, header-only, без купи та винятків):
+
+- `template <typename T, std::size_t Capacity> class ring::RingQueue` — кільцева черга фіксованої місткості;
+- сховище — `std::array<T, Capacity>` всередині обʼєкта, розмір відомий на етапі компіляції;
+- `push(const T&)` / `push(T&&)` повертають `false`, якщо черга повна (нічого не перезаписує);
+- `pop()` повертає `std::optional<T>` (`std::nullopt`, якщо порожня), `front()` — вказівник або `nullptr`;
+- `constexpr`/`noexcept`/`[[nodiscard]]`/`static_assert` — помилки ловляться ще під час компіляції;
+- поки що використовується лише в host-тестах; у прошивку його підключимо на етапі RTOS (черга ISR → задача).
+
+### Безперервна інтеграція (GitHub Actions)
+
+`.github/workflows/ci.yml` після кожного `push`/`pull request` запускає дві задачі:
+- `host-tests` — `cmake -B build_host -G Ninja`, збірка й `ctest`;
+- `arm-firmware` — встановлює `gcc-arm-none-eabi` і збирає `build_arm/firmware.elf`.
 
 ## Структура
 
@@ -170,6 +189,7 @@ gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Drivers firmware/Drivers/ssd130
 | `firmware/Core/ring_rep.{c,h}` | Події `SQUEEZE_START/END`, лічильник повторень |
 | `firmware/Core/ring_game.{c,h}` | Гра: заряд/атака, захист, раунд, цілі |
 | `firmware/Core/ring_motion.{c,h}` | Чиста логіка руху: нахил, swing, удари/cooldown |
+| `firmware/Core/ring_queue.hpp` | C++20 кільцева черга фіксованої місткості (host-тести) |
 | `firmware/Core/main.c` | Калібрування, цикл опитування, UART, OLED, LED, IMU |
 | `firmware/Drivers/stm32f103_hal_bare.{c,h}` | GPIO, ADC1, USART1, SysTick, WFI |
 | `firmware/Drivers/i2c1.{c,h}` | I2C1 на PB6/PB7, 100 кГц |
@@ -177,7 +197,8 @@ gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Drivers firmware/Drivers/ssd130
 | `firmware/Drivers/mpu6050.{c,h}` | Драйвер MPU6050: init (WHO_AM_I, wake, ±2g/±250°/s), burst-читання |
 | `firmware/Drivers/stm32f103_regs.h` | Регістри STM32F103 |
 | `startup_stm32f103xb.s`, `linker.ld` | Старт і карта пам’яті |
-| `tests/test_*.c` | Host-тести логіки |
+| `tests/test_*.c`, `tests/test_ring_queue.cpp` | Host-тести логіки (CTest + GoogleTest) |
+| `.github/workflows/ci.yml` | CI: host-тести + ARM-збірка |
 | `wokwi/` | Конфіг і схема Wokwi |
 
 ## Обмеження Wokwi для STM32F103C8
@@ -188,5 +209,6 @@ gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Drivers firmware/Drivers/ssd130
 
 ## Наступні етапи
 
-1. Додати удари/нахил у логіку гри (`ring_game`): `STRIKE` як атака за очками, нахил як множник/напрямок, тести.
-2. Ускладнення гри: комбо, цілі на кшталт «3 SQUEEZE + 2 PULL».
+1. Переписати чисту логіку (`ring_motion`, `ring_game`, ...) на C++20 з GoogleTest-портфоліо-тестами.
+2. Додати удари/нахил у логіку гри (`ring_game`): `STRIKE` як атака за очками, нахил як множник/напрямок.
+3. Перехід на STM32CubeMX + HAL/LL/CMSIS і FreeRTOS (задачі, черги, ISR → задача) — див. `docs/ROADMAP.md`.

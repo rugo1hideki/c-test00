@@ -4,21 +4,18 @@ Bare-metal STM32F103C8T6 (Blue Pill) Ring-Con simulator project. No HAL/CMSIS/li
 
 ## Commands
 
-Host logic tests (plain `gcc`; produces `.exe` on Windows):
+Host logic tests (CMake + CTest + GoogleTest; host configure only, no ARM toolchain needed):
 ```bash
-gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Core firmware/Core/ring_input.c tests/test_ring_input.c -o build/test_ring_input
-gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Core firmware/Core/ring_rep.c tests/test_ring_rep.c -o build/test_ring_rep
-gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Core firmware/Core/ring_game.c tests/test_ring_game.c -o build/test_ring_game
-gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Core -Ifirmware/Drivers firmware/Core/ring_motion.c tests/test_ring_motion.c -o build/test_ring_motion
-gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Drivers firmware/Drivers/ssd1306.c tests/test_ssd1306.c -o build/test_ssd1306
-./build/test_ring_input
-./build/test_ring_rep
-./build/test_ring_game
-./build/test_ring_motion
-./build/test_ssd1306
+cmake -B build_host -G Ninja -DCMAKE_BUILD_TYPE=Debug
+cmake --build build_host
+ctest --test-dir build_host --output-on-failure
 ```
-`tests/test_ssd1306.c` stubs `i2c1_write()` (so `i2c1.c` is NOT linked there) and checks the framebuffer, font, `ssd1306_draw_int` and flush transaction layout on the host.
-`tests/test_ring_motion.c` needs `-Ifirmware/Drivers` too because `ring_motion.h` includes `mpu6050.h` for the raw constants; `ring_motion.c` links with no hardware deps. `mpu6050.c` has no host test (I2C register driver).
+- Root `CMakeLists.txt` has two branches: `if(CMAKE_CROSSCOMPILING)` → `firmware.elf`; `else()` → enables C++20, `enable_testing()`, `add_subdirectory(tests)`.
+- `tests/CMakeLists.txt` fetches GoogleTest v1.15.2 via `FetchContent` (URL zip, needs internet on first configure) and defines 5 C tests (`ring_input`, `ring_rep`, `ring_game`, `ring_motion`, `ssd1306`) plus the C++ GoogleTest executable `test_ring_queue` (individual tests discovered via `gtest_discover_tests`). Our targets compile with `-Wall -Wextra -Wpedantic -Werror` (`test_ring_queue` also `-Wconversion`).
+- Manual `gcc` commands for individual tests still work but are not the primary path; `build_host/` is gitignored.
+- `tests/test_ssd1306.c` stubs `i2c1_write()` (so `i2c1.c` is NOT linked there) and checks the framebuffer, font, `ssd1306_draw_int` and flush transaction layout on the host.
+- `tests/test_ring_motion.c` needs `firmware/Drivers` in the include path too because `ring_motion.h` includes `mpu6050.h` for the raw constants; `ring_motion.c` links with no hardware deps. `mpu6050.c` has no host test (I2C register driver).
+- CI: `.github/workflows/ci.yml` runs two jobs on push/PR: `host-tests` (Ubuntu, CMake+Ninja+CTest) and `arm-firmware` (installs `gcc-arm-none-eabi`, builds `build_arm/firmware.elf`).
 
 Firmware build (requires `arm-none-eabi-gcc` + Ninja):
 ```bash
@@ -36,6 +33,7 @@ Outputs `build_arm/firmware.elf`, `.bin`, `.hex`, `firmware.map`. `wokwi/wokwi.t
   - PULL: hold ≥300 ms then release → GUARD +2 points; shorter ignored.
   - Round: 30 s, target 30 points; round end resets score and increments level on win, tracks `best_score`. Call every sample to accumulate timers.
 - `firmware/Core/ring_motion.{c,h}`: pure integer motion logic over `Mpu6050Sample`. `tilt = ax*1000/(|ax|+|az|)` (-1000..+1000, skipped when `|ax|+|az| <= TILT_MIN_SPAN 400`, smoothed 3/4); `swing` = sum of `|gyro|` axes (raw LSB) smoothed 3/4, `ring_motion_swing_dps()` divides by 131. Strike: raw sum ≥ `RING_MOTION_STRIKE_RAW` (150 °/s) while `shake == false` and outside 350 ms cooldown → increments `strikes`, returns true once; `shake` clears only at ≤ `RING_MOTION_RELEASE_RAW` (60 °/s) hysteresis. Not yet wired into `ring_game` scoring.
+- `firmware/Core/ring_queue.hpp`: first C++20 module (header-only, namespace `ring`), fixed-capacity FIFO `template <typename T, std::size_t Capacity> class RingQueue` with `std::array<T, Capacity>` storage (no heap, T must be default-constructible), `constexpr`/`noexcept`/`[[nodiscard]]`. `push` returns false when full (no overwrite), `pop` returns `std::optional<T>`, `front` returns pointer or nullptr, plus `empty/full/size/capacity/clear`. Not used by firmware yet; host-tested via GoogleTest and not wired into CMake firmware sources (header-only).
 - `firmware/Core/main.c`: ADC calibration (average 32 samples at startup), 20 ms sampling, 200 ms report (`tilt=.. swing=..dps str=..`), LED on while not neutral, prints state/rep/game/strike events over UART, refreshes OLED every 500 ms. Initializes OLED and MPU6050 independently (each failure reported, game continues); OLED rows 6/7 show `SWING <dps> ST <strikes>` (or `SWING - NO IMU`) and `ROUND <n> TILT <signed>`.
 - `firmware/Drivers/stm32f103_hal_bare.{c,h}`: board init + `board_adc1_read()`, UART helpers with bounded waits, SysTick 1 ms, active-low LED PC13, `wfi`.
 - `firmware/Drivers/i2c1.{c,h}`: register-level I2C1 on PB6 (SCL) / PB7 (SDA), standard mode 100 kHz, bounded waits; `i2c1_write`, `i2c1_write_reg`, `i2c1_read_regs`, `i2c1_probe`. Failures are classified via `i2c1_status()` (`BUSY`/`START`/`ADDR`/`DATA`/`RX`) with `i2c1_last_sr1()`/`i2c1_last_sr2()` snapshots; `main.c` prints them plus an I2C scan when the OLED does not answer.
@@ -44,7 +42,7 @@ Outputs `build_arm/firmware.elf`, `.bin`, `.hex`, `firmware.map`. `wokwi/wokwi.t
 - `firmware/Drivers/mpu6050.{c,h}`: MPU6050 at 0x68 (`AD0`→GND; 0x69 if AD0→VCC). `mpu6050_init()` checks WHO_AM_I (`0x68`), wakes (`0x6B`=0), sets DLPF `0x1A`=0x03 and ±2 g / ±250 °/s (`MPU6050_ACCEL_LSB_PER_G 16384`, `MPU6050_GYRO_LSB_PER_DPS 131`). `mpu6050_read()` burst-reads 14 bytes from `0x3B` into `Mpu6050Sample`.
 - Hardware mapping: slider `SIG` → `PA0` (ADC1_IN0), LED `PC13` active-low, USART1 TX `PA9` 115200 8N1 at 8 MHz HSI; OLED `SDA`→`PB7`, `SCL`→`PB6`, powered from 3V3; MPU6050 `SDA`→`PB7`, `SCL`→`PB6`, `AD0`→GND, powered from 3V3. Wokwi diagram slider initial value 512, placed left of the board; OLED and MPU6050 on the right. Wokwi MPU6050 values change only via attrs (`accelX/Y/Z` in g, `rotationX/Y/Z` in °/s) or automation `set-control`; `wokwi/shake.yaml` is a sample scenario (`wokwi-cli wokwi --scenario wokwi/shake.yaml`).
 - `startup_stm32f103xb.s` + `linker.ld`: copied from SmartButtonController; Flash 64K @ 0x08000000, RAM 20K @ 0x20000000. If adding IRQ handlers, add vectors in startup and update NVIC init.
-- CMake explicitly lists sources and include dirs `firmware/Core`, `firmware/Drivers`; add new `.c` files there.
+- CMake explicitly lists sources and include dirs `firmware/Core`, `firmware/Drivers`; add new firmware `.c` files there. Firmware still builds as C (`project(... C ASM)`); C++ is enabled only for the host branch. Docs: `README.md` (Ukrainian), `docs/ROADMAP.md` (learning/development phases).
 
 ## Conventions
 

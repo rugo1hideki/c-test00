@@ -1,3 +1,4 @@
 build/
 build_arm/
+build_host/
 *.exe

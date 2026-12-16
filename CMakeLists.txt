@@ -5,54 +5,66 @@ set(CMAKE_C_STANDARD 11)
 set(CMAKE_C_STANDARD_REQUIRED ON)
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 
-set(MCU_FLAGS
-    -mcpu=cortex-m3
-    -mthumb
-    -mfloat-abi=soft
-)
+# Cross-compiling with cmake/arm-none-eabi-toolchain.cmake builds the firmware.
+# A plain host configure builds the C/C++ logic tests (CTest + GoogleTest).
+if(CMAKE_CROSSCOMPILING)
+    set(MCU_FLAGS
+        -mcpu=cortex-m3
+        -mthumb
+        -mfloat-abi=soft
+    )
 
-add_executable(firmware.elf
-    firmware/Core/main.c
-    firmware/Core/ring_input.c
-    firmware/Core/ring_rep.c
-    firmware/Core/ring_game.c
-    firmware/Core/ring_motion.c
-    firmware/Drivers/stm32f103_hal_bare.c
-    firmware/Drivers/i2c1.c
-    firmware/Drivers/ssd1306.c
-    firmware/Drivers/mpu6050.c
-    startup_stm32f103xb.s
-)
+    add_executable(firmware.elf
+        firmware/Core/main.c
+        firmware/Core/ring_input.c
+        firmware/Core/ring_rep.c
+        firmware/Core/ring_game.c
+        firmware/Core/ring_motion.c
+        firmware/Drivers/stm32f103_hal_bare.c
+        firmware/Drivers/i2c1.c
+        firmware/Drivers/ssd1306.c
+        firmware/Drivers/mpu6050.c
+        startup_stm32f103xb.s
+    )
 
-target_include_directories(firmware.elf PRIVATE
-    firmware/Core
-    firmware/Drivers
-)
+    target_include_directories(firmware.elf PRIVATE
+        firmware/Core
+        firmware/Drivers
+    )
 
-target_compile_options(firmware.elf PRIVATE
-    ${MCU_FLAGS}
-    -Wall
-    -Wextra
-    -Wpedantic
-    -Wconversion
-    -ffreestanding
-    -ffunction-sections
-    -fdata-sections
-    -Og
-    -g3
-)
+    target_compile_options(firmware.elf PRIVATE
+        ${MCU_FLAGS}
+        -Wall
+        -Wextra
+        -Wpedantic
+        -Wconversion
+        -ffreestanding
+        -ffunction-sections
+        -fdata-sections
+        -Og
+        -g3
+    )
 
-target_link_options(firmware.elf PRIVATE
-    ${MCU_FLAGS}
-    -T${CMAKE_SOURCE_DIR}/linker.ld
-    -nostdlib
-    -Wl,--gc-sections
-    -Wl,-Map=${CMAKE_BINARY_DIR}/firmware.map
-)
+    target_link_options(firmware.elf PRIVATE
+        ${MCU_FLAGS}
+        -T${CMAKE_SOURCE_DIR}/linker.ld
+        -nostdlib
+        -Wl,--gc-sections
+        -Wl,-Map=${CMAKE_BINARY_DIR}/firmware.map
+    )
 
-add_custom_command(TARGET firmware.elf POST_BUILD
-    COMMAND ${CMAKE_OBJCOPY} -O binary $<TARGET_FILE:firmware.elf> ${CMAKE_BINARY_DIR}/firmware.bin
-    COMMAND ${CMAKE_OBJCOPY} -O ihex   $<TARGET_FILE:firmware.elf> ${CMAKE_BINARY_DIR}/firmware.hex
-    COMMAND ${CMAKE_SIZE} $<TARGET_FILE:firmware.elf>
-    COMMENT "Generated firmware.bin / firmware.hex and printed section sizes"
-)
+    add_custom_command(TARGET firmware.elf POST_BUILD
+        COMMAND ${CMAKE_OBJCOPY} -O binary $<TARGET_FILE:firmware.elf> ${CMAKE_BINARY_DIR}/firmware.bin
+        COMMAND ${CMAKE_OBJCOPY} -O ihex   $<TARGET_FILE:firmware.elf> ${CMAKE_BINARY_DIR}/firmware.hex
+        COMMAND ${CMAKE_SIZE} $<TARGET_FILE:firmware.elf>
+        COMMENT "Generated firmware.bin / firmware.hex and printed section sizes"
+    )
+else()
+    enable_language(CXX)
+    set(CMAKE_CXX_STANDARD 20)
+    set(CMAKE_CXX_STANDARD_REQUIRED ON)
+    set(CMAKE_CXX_EXTENSIONS OFF)
+
+    enable_testing()
+    add_subdirectory(tests)
+endif()
