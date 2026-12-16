@@ -42,7 +42,30 @@ cmake --build build_arm
    - Біля центру → `NEUTRAL`
 5. На OLED має бути екран гри; в Serial Monitor — детальні події.
 
-Якщо OLED не відповідає, у Serial Monitor буде `OLED: not found (game continues)` — гра при цьому працює далі.
+Якщо OLED не відповідає, у Serial Monitor буде докладна діагностика:
+
+```text
+OLED: no answer at 0x3C (reason: address not acknowledged, SR1=0x..., SR2=0x...)
+I2C scan: no devices found
+Check wiring: SDA=PB7, SCL=PB6, 4.7k pull-ups from both lines to 3V3
+Game continues without the screen.
+```
+
+Що це означає:
+
+| `reason:` | Причина | Що робити |
+|-----------|---------|-----------|
+| `address not acknowledged` | ніхто не відповів на адресу 0x3C | перевір SDA/SCL (не переплутані?), живлення OLED, підтяжки |
+| `data not accepted` | адреса прийшла, а байти даних — ні | зазвичай апаратна проблема шини/підтяжок |
+| `START not generated` / `bus stuck busy` | шина не звільняється | SDA або SCL притиснуті до землі, перевір монтаж |
+| `no data received` | не прийшов жоден байт (читання) | для OLED не використовується, знадобиться для MPU6050 |
+
+`I2C scan:` перелічує всі адреси, які відповіли. Якщо там порожньо — проблема фізична (дроти/живлення), а не в коді.
+
+**Важливо:** лінії I2C — це «відкритий стік» (open-drain), тому їм потрібні підтяжки до 3.3 В.
+У STM32F103 внутрішні підтяжки в режимі alternate function не працюють, тому в схемі Wokwi стоять
+два резистори 4.7 кОм (`r_sda`, `r_scl`) між `3V3` та `B7`/`B6`. На реальній платі ці резистори
+зазвичай уже є на модулі OLED — але якщо ні, їх треба додати.
 
 Що на екрані (8 рядків по 21 символу):
 

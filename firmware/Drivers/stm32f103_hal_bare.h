@@ -10,6 +10,9 @@
 void board_init(void);
 uint32_t board_millis(void);
 
+/* Busy-wait delay based on the 1 ms SysTick counter */
+void board_delay_ms(uint32_t ms);
+
 /* Onboard Blue Pill LED on PC13 (active LOW) */
 void board_led_set(bool on);
 
@@ -21,6 +24,9 @@ void uart1_write_char(char c);
 void uart1_write_str(const char *str);
 void uart1_write_uint(uint32_t value);
 void uart1_write_int(int32_t value);
+
+/* Print a number as hex with `digits` digits, e.g. uart1_write_hex(v, 8U). */
+void uart1_write_hex(uint32_t value, uint8_t digits);
 
 /* Put Cortex-M3 to sleep until next interrupt (SysTick) */
 void board_sleep_wfi(void);

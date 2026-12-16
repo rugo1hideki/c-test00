@@ -9,6 +9,53 @@
 #define SAMPLE_PERIOD_MS    20U
 #define REPORT_PERIOD_MS    200U
 #define DISPLAY_PERIOD_MS   500U
+#define OLED_ATTEMPTS       3U
+
+/* Explain why the OLED did not answer: bus problem vs. wrong address vs. wiring. */
+static void report_oled_failure(void) {
+    uart1_write_str("OLED: no answer at 0x");
+    uart1_write_hex(SSD1306_ADDRESS, 2U);
+    uart1_write_str(" (reason: ");
+    uart1_write_str(i2c1_status_name(i2c1_status()));
+    uart1_write_str(", SR1=0x");
+    uart1_write_hex(i2c1_last_sr1(), 8U);
+    uart1_write_str(" SR2=0x");
+    uart1_write_hex(i2c1_last_sr2(), 8U);
+    uart1_write_str(")\r\n");
+
+    uart1_write_str("I2C scan:");
+    uint32_t found = 0U;
+    for (uint16_t addr = 0x08U; addr <= 0x77U; addr++) {
+        if (i2c1_probe((uint8_t)addr)) {
+            uart1_write_str(" 0x");
+            uart1_write_hex((uint32_t)addr, 2U);
+            found++;
+        }
+        I2cStatus status = i2c1_status();
+        if ((status == I2C_STATUS_START) || (status == I2C_STATUS_BUSY)) {
+            uart1_write_str(" (scan aborted: ");
+            uart1_write_str(i2c1_status_name(status));
+            uart1_write_str(")");
+            break;
+        }
+    }
+    if (found == 0U) {
+        uart1_write_str(" no devices found");
+    }
+    uart1_write_str("\r\n");
+    uart1_write_str("Check wiring: SDA=PB7, SCL=PB6, 4.7k pull-ups from both lines to 3V3\r\n");
+}
+
+static bool oled_start(void) {
+    for (uint32_t attempt = 0U; attempt < OLED_ATTEMPTS; attempt++) {
+        i2c1_init();
+        if (ssd1306_init()) {
+            return true;
+        }
+        board_delay_ms(50U);
+    }
+    return false;
+}
 
 static void update_display(const RingInput *ring,
                            const RingRepCounter *reps,
@@ -52,11 +99,20 @@ static void update_display(const RingInput *ring,
 
 int main(void) {
     board_init();
-    i2c1_init();
-    bool oled_ok = ssd1306_init();
+    /* The SSD1306 needs a moment after power-up before it answers on I2C. */
+    board_delay_ms(100U);
 
     uart1_write_str("\r\nRingConController booted (STM32F103 Bare-Metal)\r\n");
-    uart1_write_str(oled_ok ? "OLED: OK\r\n" : "OLED: not found (game continues)\r\n");
+
+    bool oled_ok = oled_start();
+    if (oled_ok) {
+        uart1_write_str("OLED: OK at 0x");
+        uart1_write_hex(SSD1306_ADDRESS, 2U);
+        uart1_write_str("\r\n");
+    } else {
+        report_oled_failure();
+        uart1_write_str("Game continues without the screen.\r\n");
+    }
 
     /* Calibrate neutral position: average several samples at startup. */
     uint32_t sum = 0U;

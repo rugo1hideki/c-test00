@@ -58,6 +58,13 @@ uint32_t board_millis(void) {
     return g_ms_ticks;
 }
 
+void board_delay_ms(uint32_t ms) {
+    uint32_t start = g_ms_ticks;
+    while ((g_ms_ticks - start) < ms) {
+        /* SysTick keeps counting while we spin here. */
+    }
+}
+
 void board_led_set(bool on) {
     /* PC13 is active LOW on Blue Pill */
     if (on) {
@@ -129,6 +136,22 @@ void uart1_write_int(int32_t value) {
         uart1_write_uint((uint32_t)(-(value + 1)) + 1U);
     } else {
         uart1_write_uint((uint32_t)value);
+    }
+}
+
+void uart1_write_hex(uint32_t value, uint8_t digits) {
+    static const char hex_digits[] = "0123456789ABCDEF";
+
+    if (digits == 0U) {
+        return;
+    }
+    if (digits > 8U) {
+        digits = 8U;
+    }
+
+    for (uint8_t i = digits; i > 0U; i--) {
+        uint32_t shift = (uint32_t)(i - 1U) * 4U;
+        uart1_write_char(hex_digits[(value >> shift) & 0xFU]);
     }
 }
 
