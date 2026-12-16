@@ -55,6 +55,18 @@ typedef struct {
 } USART_TypeDef;
 
 typedef struct {
+    __IO uint32_t CR1;
+    __IO uint32_t CR2;
+    __IO uint32_t OAR1;
+    __IO uint32_t OAR2;
+    __IO uint32_t DR;
+    __IO uint32_t SR1;
+    __IO uint32_t SR2;
+    __IO uint32_t CCR;
+    __IO uint32_t TRISE;
+} I2C_TypeDef;
+
+typedef struct {
     __IO uint32_t SR;
     __IO uint32_t CR1;
     __IO uint32_t CR2;
@@ -78,23 +90,47 @@ typedef struct {
 } ADC_TypeDef;
 
 #define GPIOA_BASE      0x40010800UL
+#define GPIOB_BASE      0x40010C00UL
 #define GPIOC_BASE      0x40011000UL
 #define USART1_BASE     0x40013800UL
 #define ADC1_BASE       0x40012400UL
+#define I2C1_BASE       0x40005400UL
 #define RCC_BASE        0x40021000UL
 
 #define GPIOA           ((GPIO_TypeDef *)GPIOA_BASE)
+#define GPIOB           ((GPIO_TypeDef *)GPIOB_BASE)
 #define GPIOC           ((GPIO_TypeDef *)GPIOC_BASE)
 #define USART1          ((USART_TypeDef *)USART1_BASE)
 #define ADC1            ((ADC_TypeDef *)ADC1_BASE)
+#define I2C1            ((I2C_TypeDef *)I2C1_BASE)
 #define RCC             ((RCC_TypeDef *)RCC_BASE)
 
 /* RCC->APB2ENR bit definitions */
 #define RCC_APB2ENR_AFIOEN      (1U << 0U)
 #define RCC_APB2ENR_IOPAEN      (1U << 2U)
+#define RCC_APB2ENR_IOPBEN      (1U << 3U)
 #define RCC_APB2ENR_IOPCEN      (1U << 4U)
 #define RCC_APB2ENR_ADC1EN      (1U << 9U)
 #define RCC_APB2ENR_USART1EN    (1U << 14U)
+
+/* RCC->APB1ENR bit definitions */
+#define RCC_APB1ENR_I2C1EN      (1U << 21U)
+
+/* I2C1->CR1 / SR1 / SR2 bits */
+#define I2C_CR1_PE              (1U << 0U)
+#define I2C_CR1_START           (1U << 8U)
+#define I2C_CR1_STOP            (1U << 9U)
+#define I2C_CR1_ACK             (1U << 10U)
+#define I2C_CR1_SWRST           (1U << 15U)
+
+#define I2C_SR1_SB              (1U << 0U)
+#define I2C_SR1_ADDR            (1U << 1U)
+#define I2C_SR1_BTF             (1U << 2U)
+#define I2C_SR1_RXNE            (1U << 6U)
+#define I2C_SR1_TXE             (1U << 7U)
+#define I2C_SR1_AF              (1U << 10U)
+
+#define I2C_SR2_BUSY            (1U << 1U)
 
 /* USART1->SR / CR1 bits */
 #define USART_SR_TXE            (1U << 7U)

@@ -3,7 +3,7 @@
 Навчальний проєкт: відтворення логіки Ring-Con (гнучкий контролер із Ring Fit Adventure) у симуляторі Wokwi.
 Залізо — STM32F103C8T6 Blue Pill, без HAL/CubeMX/libc, пряма робота з регістрами.
 
-## Що вже працює (етап 3)
+## Що вже працює (етап 4)
 
 - Читання слайдер-потенціометра через `ADC1` (channel 0, `PA0`).
 - Автокалібрування нейтрального положення при старті (середнє 32 семплів).
@@ -13,10 +13,12 @@
 - Лічильник повторень: події `SQUEEZE_START` / `SQUEEZE_END`, `completed_reps`, час утримання.
 - Гра «заряди, атакуй, захищайся»:
   - `SQUEEZE` — тримай до 1 с, заряд 0..100%; відпустив після ≥300 мс → `ATTACK!` на `charge_ms / 100` очок (3..10), коротше → `MISS!`;
-  - `PULL` — тримай ≥300 мс і відпусти → `GUARD!` +2 очки (короткий рух просто ігнорується);
-  - раунд триває **30 с**, ціль — **30 очок**; якщо набрав ціль, раунд виграно (`WON`), рівень зростає; інакше `LOST`;
+  - `PULL` — тримай ≥300 мс і відпусти → `GUARD!` +2 очки;
+  - раунд триває **30 с**, ціль — **30 очок**; якщо набрав ціль, раунд виграно, рівень зростає; інакше раунд програно;
   - після завершення раунду автоматично стартує новий, `best` зберігається.
-- Вивід у Serial Monitor кожні 200 мс: сирий/фільтрований ADC, згин, стан, заряд, час раунду, очки, рівень, повторення.
+- **OLED SSD1306 128x64 по I2C** (`PB6` = SCL, `PB7` = SDA, 100 кГц):
+  - показує очки/ціль, таймер, заряд, стан, повторення, найкращий результат, рівень, раунд, атаки/захист.
+- Вивід у Serial Monitor кожні 200 мс.
 - Вбудований LED `PC13` світиться, коли стан не `NEUTRAL`.
 
 ## Збірка прошивки
@@ -32,22 +34,36 @@ cmake --build build_arm
 
 1. Зібрати прошивку (див. вище).
 2. Відкрити папку `wokwi/` у VS Code з розширенням Wokwi і натиснути Start Simulation.
-   `wokwi.toml` вказує на `../build_arm/firmware.elf`, а `diagram.json` — на Blue Pill + слайдер.
+   `wokwi.toml` вказує на `../build_arm/firmware.elf`; `diagram.json` містить Blue Pill, слайдер і OLED.
 3. Відкрити Serial Monitor (115200 бод). При старті слайдер має бути приблизно посередині (значення 512 у діаграмі).
 4. Керування слайдером: клікнути на нього, далі `Left/Right` (точно), `PageUp/PageDown` (грубо), `Home/End` (крайні положення).
    - Вліво від центру → `SQUEEZE` (утримуй для заряду)
    - Вправо від центру → `PULL` (утримуй ≥300 мс для захисту)
    - Біля центру → `NEUTRAL`
-5. Спробуй гру:
-   - `SQUEEZE` ~0.5–1 с → поверни в центр: `SQUEEZE_END`, `REP #1`, `ATTACK! +7 score=7/30`;
-   - коротке утримання (<300 мс) → `MISS!`;
-   - `PULL` ≥300 мс і поверни в центр → `GUARD! +2 score=...`;
-   - через 30 с побачиш `--- ROUND END: WON/LOST best=... level=... ---` і новий раунд.
+5. На OLED має бути екран гри; в Serial Monitor — детальні події.
+
+Якщо OLED не відповідає, у Serial Monitor буде `OLED: not found (game continues)` — гра при цьому працює далі.
+
+Що на екрані (8 рядків по 21 символу):
+
+```text
+RING CON
+SCORE 17/30
+TIME 27S  REP 3
+CHARGE 68%
+STATE SQUEEZE
+BEST 24  LVL 2
+ATK 4  GRD 2
+ROUND 3
+```
+
+Екран оновлюється раз на 500 мс: повне пересилання кадру 128x64 по I2C на 100 кГц займає ~90 мс, тому частіше немає сенсу.
 
 Приклад виводу:
 
 ```text
 RingConController booted (STM32F103 Bare-Metal)
+OLED: OK
 Calibrated neutral ADC=2048
 SQUEEZE hold+release = ATTACK; PULL hold+release = GUARD
 Round: 30s, target 30 points
@@ -55,7 +71,6 @@ Round: 30s, target 30 points
 raw=2048 filt=2048 bend=0 state=NEUTRAL charge=0% left=30s score=0/30 lvl=1 reps=0
 EVENT: -> SQUEEZE
 SQUEEZE_START
-raw=1248 filt=1348 bend=-341 state=SQUEEZE charge=42% left=29s score=0/30 lvl=1 reps=0
 SQUEEZE_END  REP #1 held=500ms
 EVENT: -> NEUTRAL
 ATTACK! +5 score=5/30
@@ -67,11 +82,17 @@ ATTACK! +5 score=5/30
 gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Core firmware/Core/ring_input.c tests/test_ring_input.c -o build/test_ring_input
 gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Core firmware/Core/ring_rep.c tests/test_ring_rep.c -o build/test_ring_rep
 gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Core firmware/Core/ring_game.c tests/test_ring_game.c -o build/test_ring_game
+gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Drivers firmware/Drivers/ssd1306.c tests/test_ssd1306.c -o build/test_ssd1306
 
 ./build/test_ring_input
 ./build/test_ring_rep
 ./build/test_ring_game
+./build/test_ssd1306
 ```
+
+`test_ssd1306` підміняє `i2c1_write()` заглушкою, тому драйвер OLED перевіряється на ПК без заліза:
+перевіряються розмір і порядок транзакцій, кадр 128x64, шрифт (великі/малі літери, невідомі символи),
+вивід чисел і те, що текст не виходить за правий край екрана.
 
 (На Windows запускай відповідні `.exe`.)
 
@@ -82,8 +103,10 @@ gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Core firmware/Core/ring_game.c 
 | `firmware/Core/ring_input.{c,h}` | Ковзне середнє, ADC → згин → стан з гістерезисом |
 | `firmware/Core/ring_rep.{c,h}` | Події `SQUEEZE_START/END`, лічильник повторень |
 | `firmware/Core/ring_game.{c,h}` | Гра: заряд/атака, захист, раунд, цілі |
-| `firmware/Core/main.c` | Калібрування, цикл опитування, вивід, LED |
+| `firmware/Core/main.c` | Калібрування, цикл опитування, UART, OLED, LED |
 | `firmware/Drivers/stm32f103_hal_bare.{c,h}` | GPIO, ADC1, USART1, SysTick, WFI |
+| `firmware/Drivers/i2c1.{c,h}` | I2C1 на PB6/PB7, 100 кГц |
+| `firmware/Drivers/ssd1306.{c,h}` | Драйвер OLED, framebuffer 128x64, шрифт 5x7 |
 | `firmware/Drivers/stm32f103_regs.h` | Регістри STM32F103 |
 | `startup_stm32f103xb.s`, `linker.ld` | Старт і карта пам’яті |
 | `tests/test_*.c` | Host-тести логіки |
@@ -98,4 +121,4 @@ gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Core firmware/Core/ring_game.c 
 ## Наступні етапи
 
 1. MPU6050 по I2C (`PB6`/`PB7`) для визначення руху.
-2. Красивіший вивід (OLED або додаткові LED).
+2. Ускладнення гри: комбо, цілі на кшталт «3 SQUEEZE + 2 PULL».

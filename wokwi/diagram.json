@@ -11,13 +11,24 @@
       "top": 60,
       "left": -380,
       "attrs": { "value": "512", "travelLength": "60" }
+    },
+    {
+      "type": "board-ssd1306",
+      "id": "oled",
+      "top": 40,
+      "left": 320,
+      "attrs": { "i2cAddress": "0x3c" }
     }
   ],
   "connections": [
     [ "ring:VCC", "bluepill:3V3.1", "red", [] ],
     [ "ring:GND", "bluepill:GND.1", "black", [] ],
     [ "ring:SIG", "bluepill:A0", "green", [] ],
-    [ "bluepill:A9", "$serialMonitor:RX", "green", [] ]
+    [ "bluepill:A9", "$serialMonitor:RX", "green", [] ],
+    [ "oled:VCC", "bluepill:3V3.1", "red", [] ],
+    [ "oled:GND", "bluepill:GND.1", "black", [] ],
+    [ "oled:SDA", "bluepill:B7", "green", [] ],
+    [ "oled:SCL", "bluepill:B6", "blue", [] ]
   ],
   "dependencies": {}
 }
