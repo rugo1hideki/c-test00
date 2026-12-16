@@ -1,6 +1,8 @@
 #include "i2c1.h"
+#include "mpu6050.h"
 #include "ring_game.h"
 #include "ring_input.h"
+#include "ring_motion.h"
 #include "ring_rep.h"
 #include "ssd1306.h"
 #include "stm32f103_hal_bare.h"
@@ -57,9 +59,22 @@ static bool oled_start(void) {
     return false;
 }
 
+static void report_imu_failure(void) {
+    uart1_write_str("MPU6050: not available (");
+    I2cStatus status = i2c1_status();
+    if (status != I2C_STATUS_OK) {
+        uart1_write_str(i2c1_status_name(status));
+    } else {
+        uart1_write_str("wrong WHO_AM_I");
+    }
+    uart1_write_str(") - motion disabled\r\n");
+}
+
 static void update_display(const RingInput *ring,
                            const RingRepCounter *reps,
-                           const RingGame *game) {
+                           const RingGame *game,
+                           const RingMotion *motion,
+                           bool imu_ok) {
     uint8_t x;
 
     ssd1306_clear();
@@ -88,13 +103,19 @@ static void update_display(const RingInput *ring,
     x = ssd1306_draw_text(x, 5U, "  LVL ");
     (void)ssd1306_draw_uint(x, 5U, game->level);
 
-    x = ssd1306_draw_text(0U, 6U, "ATK ");
-    x = ssd1306_draw_uint(x, 6U, game->attacks);
-    x = ssd1306_draw_text(x, 6U, "  GRD ");
-    (void)ssd1306_draw_uint(x, 6U, game->guards);
+    x = ssd1306_draw_text(0U, 6U, "SWING ");
+    if (imu_ok) {
+        x = ssd1306_draw_uint(x, 6U, ring_motion_swing_dps(motion));
+        x = ssd1306_draw_text(x, 6U, " ST ");
+        (void)ssd1306_draw_uint(x, 6U, motion->strikes);
+    } else {
+        (void)ssd1306_draw_text(x, 6U, "- NO IMU");
+    }
 
     x = ssd1306_draw_text(0U, 7U, "ROUND ");
-    (void)ssd1306_draw_uint(x, 7U, game->round);
+    x = ssd1306_draw_uint(x, 7U, game->round);
+    x = ssd1306_draw_text(x, 7U, " TILT ");
+    (void)ssd1306_draw_int(x, 7U, motion->tilt);
 }
 
 int main(void) {
@@ -112,6 +133,15 @@ int main(void) {
     } else {
         report_oled_failure();
         uart1_write_str("Game continues without the screen.\r\n");
+    }
+
+    bool imu_ok = mpu6050_init();
+    if (imu_ok) {
+        uart1_write_str("MPU6050: OK at 0x");
+        uart1_write_hex(MPU6050_ADDRESS, 2U);
+        uart1_write_str("\r\n");
+    } else {
+        report_imu_failure();
     }
 
     /* Calibrate neutral position: average several samples at startup. */
@@ -136,20 +166,23 @@ int main(void) {
     RingInput ring;
     RingRepCounter reps;
     RingGame game;
+    RingMotion motion;
 
     uint32_t now = board_millis();
     ring_input_init(&ring, center_raw);
     ring_rep_init(&reps);
     ring_game_init(&game, now);
+    ring_motion_init(&motion);
 
     uart1_write_str("Calibrated neutral ADC=");
     uart1_write_uint(center_raw);
     uart1_write_str("\r\nSQUEEZE hold+release = ATTACK; PULL hold+release = GUARD\r\n");
+    uart1_write_str("Shake the IMU = STRIKE\r\n");
     uart1_write_str("Round: 30s, target 30 points\r\n");
     uart1_write_str("--- ROUND 1 START ---\r\n");
 
     if (oled_ok) {
-        update_display(&ring, &reps, &game);
+        update_display(&ring, &reps, &game, &motion, imu_ok);
         oled_ok = ssd1306_flush();
     }
 
@@ -175,6 +208,21 @@ int main(void) {
                 RingGameResult game_result = ring_game_update(&game, squeezing, pulling, now);
 
                 board_led_set(ring.state != RING_STATE_NEUTRAL);
+
+                if (imu_ok) {
+                    Mpu6050Sample sample;
+                    if (mpu6050_read(&sample)) {
+                        if (ring_motion_update(&motion, &sample, now)) {
+                            uart1_write_str("STRIKE! #");
+                            uart1_write_uint(motion.strikes);
+                            uart1_write_str(" swing=");
+                            uart1_write_uint(ring_motion_swing_dps(&motion));
+                            uart1_write_str("dps tilt=");
+                            uart1_write_int(motion.tilt);
+                            uart1_write_str("\r\n");
+                        }
+                    }
+                }
 
                 if (ring.state_changed) {
                     uart1_write_str("EVENT: -> ");
@@ -250,12 +298,18 @@ int main(void) {
             uart1_write_uint(game.level);
             uart1_write_str(" reps=");
             uart1_write_uint(reps.completed_reps);
+            uart1_write_str(" tilt=");
+            uart1_write_int(motion.tilt);
+            uart1_write_str(" swing=");
+            uart1_write_uint(ring_motion_swing_dps(&motion));
+            uart1_write_str("dps str=");
+            uart1_write_uint(motion.strikes);
             uart1_write_str("\r\n");
         }
 
         if (oled_ok && ((now - last_display_ms) >= DISPLAY_PERIOD_MS)) {
             last_display_ms = now;
-            update_display(&ring, &reps, &game);
+            update_display(&ring, &reps, &game, &motion, imu_ok);
             if (!ssd1306_flush()) {
                 oled_ok = false;
                 uart1_write_str("OLED: I2C error, display disabled\r\n");

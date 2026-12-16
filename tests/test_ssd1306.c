@@ -192,6 +192,25 @@ static void test_draw_uint(void) {
     }
 }
 
+static void test_draw_int(void) {
+    reset_stub();
+    ssd1306_clear();
+    assert(ssd1306_draw_int(0U, 0U, 0) == 6U);
+    assert(ssd1306_draw_int(0U, 1U, 7) == 6U);
+    assert(ssd1306_draw_int(0U, 2U, -7) == 12U);     /* '-' + digit */
+    assert(ssd1306_draw_int(0U, 3U, -1000) == 30U);  /* '-' + 4 digits */
+    assert(ssd1306_flush());
+
+    const uint8_t *fb = page_payload(2U);
+    assert(fb != 0);
+    /* The minus glyph is a single horizontal line in row 3 of the page. */
+    for (uint16_t i = 0U; i < 5U; i++) {
+        assert(fb[i] == 0x08U);
+    }
+    assert(fb[5] == 0U);                             /* gap before the digit */
+    assert(fb[6] != 0U);                             /* the digit itself */
+}
+
 static void test_text_stops_at_right_edge(void) {
     reset_stub();
     ssd1306_clear();
@@ -221,6 +240,7 @@ int main(void) {
     test_lowercase_maps_to_uppercase();
     test_unknown_char_maps_to_question_mark();
     test_draw_uint();
+    test_draw_int();
     test_text_stops_at_right_edge();
     test_empty_text_and_bad_page();
     printf("RingConController ssd1306 tests PASSED!\n");

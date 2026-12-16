@@ -16,9 +16,11 @@ add_executable(firmware.elf
     firmware/Core/ring_input.c
     firmware/Core/ring_rep.c
     firmware/Core/ring_game.c
+    firmware/Core/ring_motion.c
     firmware/Drivers/stm32f103_hal_bare.c
     firmware/Drivers/i2c1.c
     firmware/Drivers/ssd1306.c
+    firmware/Drivers/mpu6050.c
     startup_stm32f103xb.s
 )
 

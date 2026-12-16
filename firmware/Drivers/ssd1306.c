@@ -134,6 +134,21 @@ uint8_t ssd1306_draw_uint(uint8_t x, uint8_t page, uint32_t value) {
     return x;
 }
 
+uint8_t ssd1306_draw_int(uint8_t x, uint8_t page, int32_t value) {
+    uint32_t magnitude;
+
+    if (value < 0) {
+        draw_char(x, page, '-');
+        x = (uint8_t)(x + 6U);
+        /* Negating INT32_MIN would overflow, so go through unsigned math. */
+        magnitude = (uint32_t)(-(value + 1)) + 1U;
+    } else {
+        magnitude = (uint32_t)value;
+    }
+
+    return ssd1306_draw_uint(x, page, magnitude);
+}
+
 bool ssd1306_init(void) {
     static const uint8_t init_sequence[] = {
         0xAEU,       /* display off */

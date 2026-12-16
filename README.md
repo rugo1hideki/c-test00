@@ -3,7 +3,7 @@
 Навчальний проєкт: відтворення логіки Ring-Con (гнучкий контролер із Ring Fit Adventure) у симуляторі Wokwi.
 Залізо — STM32F103C8T6 Blue Pill, без HAL/CubeMX/libc, пряма робота з регістрами.
 
-## Що вже працює (етап 4)
+## Що вже працює (етап 5)
 
 - Читання слайдер-потенціометра через `ADC1` (channel 0, `PA0`).
 - Автокалібрування нейтрального положення при старті (середнє 32 семплів).
@@ -17,8 +17,20 @@
   - раунд триває **30 с**, ціль — **30 очок**; якщо набрав ціль, раунд виграно, рівень зростає; інакше раунд програно;
   - після завершення раунду автоматично стартує новий, `best` зберігається.
 - **OLED SSD1306 128x64 по I2C** (`PB6` = SCL, `PB7` = SDA, 100 кГц):
-  - показує очки/ціль, таймер, заряд, стан, повторення, найкращий результат, рівень, раунд, атаки/захист.
-- Вивід у Serial Monitor кожні 200 мс.
+  - показує очки/ціль, таймер, заряд, стан, повторення, найкращий результат, рівень, раунд, рух і нахил.
+- **MPU6050 (акселерометр + гіроскоп) на тій самій шині I2C** (`0x68`, `AD0`→GND):
+  - діапазони ±2 g та ±250 °/с, фільтр DLPF `0x03`;
+  - **нахил (`tilt`)** `-1000..+1000`: `ax * 1000 / (|ax| + |az|)` без `atan()` і `float`;
+    при рівному кільці (гравітація на Z) це 0, при нахилі 45° — близько ±500; легке згладжування 3/4;
+    якщо `|ax| + |az|` замалий (шум ~0.02 g), нахил не оновлюється;
+  - **сила руху (`swing`)**: `|gx| + |gy| + |gz|` у °/с, згладжування 3/4;
+  - **удар (`STRIKE`)**: сума осей гіроскопа ≥ **150 °/с** — удар, поки рух не впаде ≤ **60 °/с**
+    (гістерезис, щоб один помах не рахувався кілька разів) і поки не мине **350 мс** після попереднього удару;
+    лічильник ударів `strikes`;
+  - якщо MPU6050 не відповідає, гра працює далі: в Serial буде `MPU6050: not available (...) - motion disabled`,
+    а в OLED замість руху — `SWING - NO IMU`;
+  - рух поки лише вимірюється і показується — в очки гри він ще не входить (наступний етап).
+- Вивід у Serial Monitor кожні 200 мс (додано `tilt=.. swing=..dps str=..`; подія `STRIKE! #n ...`).
 - Вбудований LED `PC13` світиться, коли стан не `NEUTRAL`.
 
 ## Збірка прошивки
@@ -34,13 +46,32 @@ cmake --build build_arm
 
 1. Зібрати прошивку (див. вище).
 2. Відкрити папку `wokwi/` у VS Code з розширенням Wokwi і натиснути Start Simulation.
-   `wokwi.toml` вказує на `../build_arm/firmware.elf`; `diagram.json` містить Blue Pill, слайдер і OLED.
+   `wokwi.toml` вказує на `../build_arm/firmware.elf`; `diagram.json` містить Blue Pill, слайдер, OLED і MPU6050.
 3. Відкрити Serial Monitor (115200 бод). При старті слайдер має бути приблизно посередині (значення 512 у діаграмі).
+   У лозі має з’явитися `OLED: OK at 0x3C` та `MPU6050: OK at 0x68`.
 4. Керування слайдером: клікнути на нього, далі `Left/Right` (точно), `PageUp/PageDown` (грубо), `Home/End` (крайні положення).
    - Вліво від центру → `SQUEEZE` (утримуй для заряду)
    - Вправо від центру → `PULL` (утримуй ≥300 мс для захисту)
    - Біля центру → `NEUTRAL`
 5. На OLED має бути екран гри; в Serial Monitor — детальні події.
+
+### Як перевірити MPU6050 у Wokwi
+
+MPU6050 у Wokwi не має повзунків на екрані: його показники задаються атрибутами
+`accelX/Y/Z` (у g) та `rotationX/Y/Z` (у °/с) у `wokwi/diagram.json` (або через Automation Scenario).
+Відредагуй атрибути деталі `imu` і перезапусти симуляцію (Stop → Start):
+
+- **Нахил:** постав `"accelX": "0.707"`, `"accelZ": "0.707"` (і `"accelY": "0"`).
+  Через кілька семплів на OLED у рядку `ROUND n TILT ...` з’явиться близько `TILT 500` (для `-0.707` — `TILT -500`).
+  При `"accelX": "0"`, `"accelZ": "1"` нахил повертається до 0.
+- **Удар:** постав `"rotationX": "200"` (це 200 °/с, більше порогу 150).
+  У Serial з’явиться `STRIKE! #1 swing=...dps tilt=...` (там `swing` — уже згладжене значення, тому в першому семплі воно менше за 200), а на OLED лічильник `ST ...` зросте на 1.
+  Потім постав `"rotationX": "0"` і знову `"200"` — буде `STRIKE! #2` (один і той самий помах двічі не рахується,
+  поки рух не впаде нижче 60 °/с і не мине 350 мс).
+- `"rotationY"` або `"rotationZ"` працюють так само — сума всіх трьох осей формує `swing`.
+
+Якщо встановлено `wokwi-cli`, той самий сценарій можна прогнати автоматично з кореня репозиторію:
+`wokwi-cli wokwi --scenario wokwi/shake.yaml` (файл `wokwi/shake.yaml` уже підготовлено).
 
 Якщо OLED не відповідає, у Serial Monitor буде докладна діагностика:
 
@@ -76,9 +107,12 @@ TIME 27S  REP 3
 CHARGE 68%
 STATE SQUEEZE
 BEST 24  LVL 2
-ATK 4  GRD 2
-ROUND 3
+SWING 142 ST 3
+ROUND 3 TILT 512
 ```
+
+Рядки 7–8 показують рух: `SWING <°/с> ST <кількість ударів>` (або `SWING - NO IMU`, якщо датчик не знайдено)
+та `ROUND <n> TILT <нахил -1000..+1000>`. Кількість атак/захисту (`ATK`/`GRD`) лишилася в Serial і в підсумку раунду.
 
 Екран оновлюється раз на 500 мс: повне пересилання кадру 128x64 по I2C на 100 кГц займає ~90 мс, тому частіше немає сенсу.
 
@@ -86,17 +120,20 @@ ROUND 3
 
 ```text
 RingConController booted (STM32F103 Bare-Metal)
-OLED: OK
+OLED: OK at 0x3C
+MPU6050: OK at 0x68
 Calibrated neutral ADC=2048
 SQUEEZE hold+release = ATTACK; PULL hold+release = GUARD
+Shake the IMU = STRIKE
 Round: 30s, target 30 points
 --- ROUND 1 START ---
-raw=2048 filt=2048 bend=0 state=NEUTRAL charge=0% left=30s score=0/30 lvl=1 reps=0
+raw=2048 filt=2048 bend=0 state=NEUTRAL charge=0% left=30s score=0/30 lvl=1 reps=0 tilt=0 swing=0dps str=0
 EVENT: -> SQUEEZE
 SQUEEZE_START
 SQUEEZE_END  REP #1 held=500ms
 EVENT: -> NEUTRAL
 ATTACK! +5 score=5/30
+STRIKE! #1 swing=50dps tilt=0
 ```
 
 ## Тести логіки на ПК
@@ -105,17 +142,23 @@ ATTACK! +5 score=5/30
 gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Core firmware/Core/ring_input.c tests/test_ring_input.c -o build/test_ring_input
 gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Core firmware/Core/ring_rep.c tests/test_ring_rep.c -o build/test_ring_rep
 gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Core firmware/Core/ring_game.c tests/test_ring_game.c -o build/test_ring_game
+gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Core -Ifirmware/Drivers firmware/Core/ring_motion.c tests/test_ring_motion.c -o build/test_ring_motion
 gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Drivers firmware/Drivers/ssd1306.c tests/test_ssd1306.c -o build/test_ssd1306
 
 ./build/test_ring_input
 ./build/test_ring_rep
 ./build/test_ring_game
+./build/test_ring_motion
 ./build/test_ssd1306
 ```
 
 `test_ssd1306` підміняє `i2c1_write()` заглушкою, тому драйвер OLED перевіряється на ПК без заліза:
 перевіряються розмір і порядок транзакцій, кадр 128x64, шрифт (великі/малі літери, невідомі символи),
-вивід чисел і те, що текст не виходить за правий край екрана.
+вивід чисел (у т.ч. від’ємних) і те, що текст не виходить за правий край екрана.
+
+`test_ring_motion` перевіряє чисту логіку руху без заліза та без I2C: прямий нахил, нахил ±500,
+шумовий поріг, межі `-1000..+1000`, удар + cooldown, гістерезис (60/150 °/с), силу руху та `NULL`-аргументи.
+Драйвер MPU6050 (`mpu6050.c`) окремо на ПК не тестується — він лише читає регістри через `i2c1`.
 
 (На Windows запускай відповідні `.exe`.)
 
@@ -126,10 +169,12 @@ gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Drivers firmware/Drivers/ssd130
 | `firmware/Core/ring_input.{c,h}` | Ковзне середнє, ADC → згин → стан з гістерезисом |
 | `firmware/Core/ring_rep.{c,h}` | Події `SQUEEZE_START/END`, лічильник повторень |
 | `firmware/Core/ring_game.{c,h}` | Гра: заряд/атака, захист, раунд, цілі |
-| `firmware/Core/main.c` | Калібрування, цикл опитування, UART, OLED, LED |
+| `firmware/Core/ring_motion.{c,h}` | Чиста логіка руху: нахил, swing, удари/cooldown |
+| `firmware/Core/main.c` | Калібрування, цикл опитування, UART, OLED, LED, IMU |
 | `firmware/Drivers/stm32f103_hal_bare.{c,h}` | GPIO, ADC1, USART1, SysTick, WFI |
 | `firmware/Drivers/i2c1.{c,h}` | I2C1 на PB6/PB7, 100 кГц |
 | `firmware/Drivers/ssd1306.{c,h}` | Драйвер OLED, framebuffer 128x64, шрифт 5x7 |
+| `firmware/Drivers/mpu6050.{c,h}` | Драйвер MPU6050: init (WHO_AM_I, wake, ±2g/±250°/s), burst-читання |
 | `firmware/Drivers/stm32f103_regs.h` | Регістри STM32F103 |
 | `startup_stm32f103xb.s`, `linker.ld` | Старт і карта пам’яті |
 | `tests/test_*.c` | Host-тести логіки |
@@ -143,5 +188,5 @@ gcc -std=c11 -Wall -Wextra -Wpedantic -Ifirmware/Drivers firmware/Drivers/ssd130
 
 ## Наступні етапи
 
-1. MPU6050 по I2C (`PB6`/`PB7`) для визначення руху.
+1. Додати удари/нахил у логіку гри (`ring_game`): `STRIKE` як атака за очками, нахил як множник/напрямок, тести.
 2. Ускладнення гри: комбо, цілі на кшталт «3 SQUEEZE + 2 PULL».

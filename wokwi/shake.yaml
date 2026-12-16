@@ -1,0 +1,45 @@
+name: 'MPU6050 tilt and strike'
+version: 1
+author: 'RingConController'
+
+steps:
+  - wait-serial: 'MPU6050: OK at 0x68'
+  - wait-serial: 'ROUND 1 START'
+
+  # Lean the ring ~45 degrees: gravity splits evenly between X and Z.
+  - set-control:
+      part-id: imu
+      name: accelX
+      value: 0.707
+  - set-control:
+      part-id: imu
+      name: accelZ
+      value: 0.707
+  - delay: 1500ms
+
+  # Shake once: 200 deg/s on X, above the 150 deg/s strike threshold.
+  - set-control:
+      part-id: imu
+      name: rotationX
+      value: 200
+  - wait-serial: 'STRIKE! #1'
+  - delay: 200ms
+
+  # Calm down below the 60 deg/s release threshold, then wait out the 350 ms cooldown.
+  - set-control:
+      part-id: imu
+      name: rotationX
+      value: 0
+  - delay: 800ms
+
+  # Second shake must count as strike #2.
+  - set-control:
+      part-id: imu
+      name: rotationX
+      value: 200
+  - wait-serial: 'STRIKE! #2'
+  - delay: 200ms
+  - set-control:
+      part-id: imu
+      name: rotationX
+      value: 0
