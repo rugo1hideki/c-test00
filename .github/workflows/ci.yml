@@ -10,7 +10,7 @@ jobs:
     name: Host tests (C/C++ logic)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Configure host build
         run: cmake -B build_host -G Ninja -DCMAKE_BUILD_TYPE=Debug
@@ -25,12 +25,21 @@ jobs:
     name: Firmware build (STM32F103)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - name: Install ARM toolchain and Ninja
+      # Ubuntu's gcc-arm-none-eabi has no g++ package, so use the official
+      # ARM GNU Toolchain (it contains both arm-none-eabi-gcc and -g++).
+      - name: Install ARM GNU Toolchain (C and C++)
         run: |
-          sudo apt-get update
-          sudo apt-get install -y gcc-arm-none-eabi g++-arm-none-eabi ninja-build
+          TOOLCHAIN_VERSION=13.2.rel1
+          TARBALL="arm-gnu-toolchain-${TOOLCHAIN_VERSION}-x86_64-arm-none-eabi.tar.xz"
+          curl -fsSL -o "/tmp/${TARBALL}" \
+            "https://developer.arm.com/-/media/Files/downloads/gnu/${TOOLCHAIN_VERSION}/binrel/${TARBALL}"
+          mkdir -p "$HOME/arm-toolchain"
+          tar -xJf "/tmp/${TARBALL}" -C "$HOME/arm-toolchain" --strip-components=1
+          echo "$HOME/arm-toolchain/bin" >> "$GITHUB_PATH"
+          "$HOME/arm-toolchain/bin/arm-none-eabi-gcc" --version
+          "$HOME/arm-toolchain/bin/arm-none-eabi-g++" --version
 
       - name: Configure firmware
         run: cmake -B build_arm -G Ninja "-DCMAKE_TOOLCHAIN_FILE=cmake/arm-none-eabi-toolchain.cmake"
