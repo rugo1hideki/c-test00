@@ -80,6 +80,21 @@ jobs:
           fi
           exit "$status"
 
+      - name: Publish clang-tidy findings as annotations
+        if: failure()
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import re
+          line_re = re.compile(r"^(.+?):(\d+):(\d+): (warning|error): (.*)$")
+          with open("tidy.log", encoding="utf-8", errors="replace") as log:
+              for line in log:
+                  m = line_re.match(line.rstrip("\n"))
+                  if m:
+                      msg = m.group(5).replace("%", "%25")
+                      print(f"::error file={m.group(1)},line={m.group(2)},col={m.group(3)}::{msg}")
+          PY
+
   sanitizers:
     name: Host tests (ASan + UBSan)
     runs-on: ubuntu-latest
