@@ -9,8 +9,9 @@ namespace {
 using ring::Game;
 using ring::GameResult;
 
-GameResult step(Game& game, bool squeezing, bool pulling, std::uint32_t now_ms) {
-    return ring::game_update(game, squeezing, pulling, now_ms);
+GameResult step(Game& game, bool squeezing, bool pulling, std::uint32_t now_ms, bool strike = false,
+                std::int32_t tilt = 0) {
+    return ring::game_update(game, squeezing, pulling, strike, tilt, now_ms);
 }
 
 TEST(RingGame, InitStartsRoundOneWithFullTime) {
@@ -180,25 +181,83 @@ TEST(RingGame, RoundWonIncreasesLevel) {
     EXPECT_EQ(game.round, 2U);
 }
 
+TEST(RingGame, StrikePointsScaleWithTilt) {
+    /* Upright: base points only. */
+    EXPECT_EQ(ring::strike_points(0), 5U);
+    EXPECT_EQ(ring::strike_points(1000), 10U);
+    EXPECT_EQ(ring::strike_points(-1000), 10U);
+    EXPECT_EQ(ring::strike_points(500), 7U);
+    EXPECT_EQ(ring::strike_points(-500), 7U);
+    /* Out-of-range tilt is clamped instead of overflowing. */
+    EXPECT_EQ(ring::strike_points(5000), 10U);
+    EXPECT_EQ(ring::strike_points(-5000), 10U);
+    EXPECT_EQ(ring::strike_points(INT32_MIN), 10U);
+    EXPECT_EQ(ring::strike_points(INT32_MAX), 10U);
+}
+
+TEST(RingGame, StrikeScoresAttackWithTiltBonus) {
+    Game game{};
+    ring::game_init(game, 0U);
+
+    /* Upright strike: 5 points. */
+    GameResult r = step(game, false, false, 100U, true, 0);
+    EXPECT_TRUE(r.attack);
+    EXPECT_TRUE(r.strike_attack);
+    EXPECT_FALSE(r.miss);
+    EXPECT_FALSE(r.guard);
+    EXPECT_EQ(game.last_points, 5U);
+    EXPECT_EQ(game.score, 5U);
+    EXPECT_EQ(game.attacks, 1U);
+    EXPECT_EQ(game.strikes, 1U);
+
+    /* Full lean strike: 10 points. */
+    r = step(game, false, false, 120U, true, -1000);
+    EXPECT_TRUE(r.attack);
+    EXPECT_TRUE(r.strike_attack);
+    EXPECT_EQ(game.last_points, 10U);
+    EXPECT_EQ(game.score, 15U);
+    EXPECT_EQ(game.attacks, 2U);
+    EXPECT_EQ(game.strikes, 2U);
+
+    /* No strike flag: nothing changes. */
+    r = step(game, false, false, 140U, false, 1000);
+    EXPECT_FALSE(r.attack);
+    EXPECT_FALSE(r.strike_attack);
+    EXPECT_EQ(game.score, 15U);
+    EXPECT_EQ(game.attacks, 2U);
+    EXPECT_EQ(game.strikes, 2U);
+}
+
 TEST(RingGame, CApiForwardsToCppImplementation) {
     RingGame game;
     ring_game_init(&game, 0U);
 
-    (void)ring_game_update(&game, true, false, 100U);
-    (void)ring_game_update(&game, true, false, 1100U);
-    const RingGameResult r = ring_game_update(&game, false, false, 1120U);
+    (void)ring_game_update(&game, true, false, false, 0, 100U);
+    (void)ring_game_update(&game, true, false, false, 0, 1100U);
+    const RingGameResult r = ring_game_update(&game, false, false, false, 0, 1120U);
 
     EXPECT_TRUE(r.attack);
+    EXPECT_FALSE(r.strike_attack);
     EXPECT_EQ(game.score, 10U);
     EXPECT_EQ(ring_game_charge_percent(&game), 0U);
     EXPECT_EQ(ring_game_time_left_ms(&game), RING_GAME_ROUND_MS - 1120U);
 
+    /* C strike path and helper. */
+    const RingGameResult s = ring_game_update(&game, false, false, true, 1000, 1140U);
+    EXPECT_TRUE(s.attack);
+    EXPECT_TRUE(s.strike_attack);
+    EXPECT_EQ(game.score, 20U);
+    EXPECT_EQ(game.strikes, 1U);
+    EXPECT_EQ(ring_game_strike_points(0), 5U);
+    EXPECT_EQ(ring_game_strike_points(-1000), 10U);
+
     /* Invalid pointers are ignored instead of crashing. */
     ring_game_init(nullptr, 0U);
-    const RingGameResult empty = ring_game_update(nullptr, true, true, 0U);
+    const RingGameResult empty = ring_game_update(nullptr, true, true, true, 0, 0U);
     EXPECT_FALSE(empty.attack);
     EXPECT_FALSE(empty.miss);
     EXPECT_FALSE(empty.guard);
+    EXPECT_FALSE(empty.strike_attack);
     EXPECT_FALSE(empty.round_end);
     EXPECT_EQ(ring_game_charge_percent(nullptr), 0U);
     EXPECT_EQ(ring_game_time_left_ms(nullptr), 0U);

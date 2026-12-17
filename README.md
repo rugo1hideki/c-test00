@@ -14,6 +14,8 @@
 - Гра «заряди, атакуй, захищайся»:
   - `SQUEEZE` — тримай до 1 с, заряд 0..100%; відпустив після ≥300 мс → `ATTACK!` на `charge_ms / 100` очок (3..10), коротше → `MISS!`;
   - `PULL` — тримай ≥300 мс і відпусти → `GUARD!` +2 очки;
+  - `STRIKE` (удар кільцем, подія від MPU6050) — атака на **5 очок + до 5 бонусу** за силу нахилу `|tilt|`
+    (5 очок при рівному кільці, 10 при `|tilt| >= 1000`); у Serial — `STRIKE ATTACK! +N score=..`;
   - раунд триває **30 с**, ціль — **30 очок**; якщо набрав ціль, раунд виграно, рівень зростає; інакше раунд програно;
   - після завершення раунду автоматично стартує новий, `best` зберігається.
 - **OLED SSD1306 128x64 по I2C** (`PB6` = SCL, `PB7` = SDA, 100 кГц):
@@ -29,7 +31,7 @@
     лічильник ударів `strikes`;
   - якщо MPU6050 не відповідає, гра працює далі: в Serial буде `MPU6050: not available (...) - motion disabled`,
     а в OLED замість руху — `SWING - NO IMU`;
-  - рух поки лише вимірюється і показується — в очки гри він ще не входить (наступний етап).
+  - удар (за правилами вище) зараховується грі як атака `STRIKE ATTACK!` з очками за нахил `tilt`.
 - **Історія семплів 500 мс** (`ring_history`, на основі C++ шаблону `ring::RingQueue`): ковзне вікно з останніх
   25 семплів (25 × 20 мс); у Serial Monitor додано `avgBend=..` (середній згин за вікно) та `peakSwing=..`
   (пікова сила руху в °/с за вікно).
@@ -72,7 +74,7 @@ MPU6050 у Wokwi не має повзунків на екрані: його по
   Через кілька семплів на OLED у рядку `ROUND n TILT ...` з’явиться близько `TILT 500` (для `-0.707` — `TILT -500`).
   При `"accelX": "0"`, `"accelZ": "1"` нахил повертається до 0.
 - **Удар:** постав `"rotationX": "200"` (це 200 °/с, більше порогу 150).
-  У Serial з’явиться `STRIKE! #1 swing=...dps tilt=...` (там `swing` — уже згладжене значення, тому в першому семплі воно менше за 200), а на OLED лічильник `ST ...` зросте на 1.
+  У Serial з’явиться `STRIKE! #1 swing=...dps tilt=...` (там `swing` — уже згладжене значення, тому в першому семплі воно менше за 200), на OLED лічильник `ST ...` зросте на 1, а гра додасть очки й надрукує `STRIKE ATTACK! +N score=...`.
   Потім постав `"rotationX": "0"` і знову `"200"` — буде `STRIKE! #2` (один і той самий помах двічі не рахується,
   поки рух не впаде нижче 60 °/с і не мине 350 мс).
 - `"rotationY"` або `"rotationZ"` працюють так само — сума всіх трьох осей формує `swing`.
@@ -141,6 +143,7 @@ SQUEEZE_END  REP #1 held=500ms
 EVENT: -> NEUTRAL
 ATTACK! +5 score=5/30
 STRIKE! #1 swing=50dps tilt=0
+STRIKE ATTACK! +5 score=10/30
 ```
 
 ## Тести логіки на ПК (CMake + CTest + GoogleTest)
@@ -155,8 +158,8 @@ cmake --build build_host
 ctest --test-dir build_host --output-on-failure
 ```
 
-CTest запускає 52 тести: 1 C-тест (`ssd1306`) і 51 тест GoogleTest —
-10 для `ring_queue`, 8 для `ring_input`, 5 для `ring_rep`, 8 для `ring_game`, 12 для `ring_motion`, 8 для `ring_history`
+CTest запускає 54 тести: 1 C-тест (`ssd1306`) і 53 тести GoogleTest —
+10 для `ring_queue`, 8 для `ring_input`, 5 для `ring_rep`, 10 для `ring_game`, 12 для `ring_motion`, 8 для `ring_history`
 (кожен `TEST(...)` — окремий тест; GoogleTest-бінарники лінкують справжні `firmware/Core/*.cpp`, що йдуть у прошивку).
 
 Додатково можна зібрати host-тести з **AddressSanitizer + UndefinedBehaviorSanitizer** (ловлять вихід за межі масиву,
@@ -180,7 +183,8 @@ ctest --test-dir build_san --output-on-failure
 - `test_ring_rep` (C++20, GoogleTest) — події `SQUEEZE_START`/`SQUEEZE_END`, лічильник повторень, час утримання,
   `PULL` не рахується, переповнення 32-бітного лічильника часу, назви подій, C-обгортка;
 - `test_ring_game` (C++20, GoogleTest) — заряд і атака 3..10 очок, промах при короткому натиску, межа 300 мс,
-  захист +2 очки, завершення раунду (програш/виграш), зростання рівня, скидання очок, C-обгортка;
+  захист +2 очки, удар `STRIKE` як атака з очками 5..10 за нахилом (і затисканням екстремальних значень `tilt`),
+  завершення раунду (програш/виграш), зростання рівня, скидання очок, C-обгортка;
 - `test_ring_motion` (C++20, GoogleTest, той самий `ring_motion.cpp`, що йде в прошивку) — чиста логіка руху:
   нахил ±500, шумовий поріг, межі, удари + cooldown, гістерезис (60/150 °/с), swing,
   `NULL`-аргументи C-обгортки та те, що C API коректно викликає C++ реалізацію;
@@ -214,7 +218,8 @@ ctest --test-dir build_san --output-on-failure
 
 - `ring_input.{h,hpp,cpp}` — `ring::Input` (`RingInput`), `ring::State` (`RingState`), `ring::input_init/input_update/state_name`;
 - `ring_rep.{h,hpp,cpp}` — `ring::RepCounter`, `ring::Event`, `ring::rep_init/rep_update/event_name`;
-- `ring_game.{h,hpp,cpp}` — `ring::Game`, `ring::GameResult`, `ring::game_init/game_update/game_charge_percent/game_time_left_ms`;
+- `ring_game.{h,hpp,cpp}` — `ring::Game`, `ring::GameResult`, `ring::game_init/game_update/strike_points/game_charge_percent/game_time_left_ms`;
+  `game_update` приймає ще `strike` (одноразова подія удару) і `tilt` (нахил) — удар додає 5..10 очок як атаку;
 - `ring_history.{h,hpp,cpp}` — `ring::History` (`RingQueue<HistorySample, 25>`), `ring::history_push/clear/size/average_bend/peak_swing`,
   статичне вікно в `.bss` і C-фасад `ring_history_reset/add/count/avg_bend/peak_swing`.
 
@@ -245,7 +250,7 @@ ctest --test-dir build_san --output-on-failure
 ### Безперервна інтеграція (GitHub Actions)
 
 `.github/workflows/ci.yml` після кожного `push`/`pull request` запускає п'ять задач:
-- `host-tests` — `cmake -B build_host -G Ninja`, збірка й `ctest` (52 тести);
+- `host-tests` — `cmake -B build_host -G Ninja`, збірка й `ctest` (54 тести);
 - `sanitizers` — ті самі тести з `-DRING_SANITIZE=ON` (AddressSanitizer + UndefinedBehaviorSanitizer);
 - `format` — перевірка `clang-format --dry-run --Werror`;
 - `tidy` — статичний аналіз `clang-tidy --warnings-as-errors='*'` для C++ логіки й тестів;
@@ -257,7 +262,7 @@ ctest --test-dir build_san --output-on-failure
 |------|-------------|
 | `firmware/Core/ring_input.{h,hpp,cpp}` | C++20: ковзне середнє, ADC → згин → стан з гістерезисом + C-обгортка |
 | `firmware/Core/ring_rep.{h,hpp,cpp}` | C++20: події `SQUEEZE_START/END`, лічильник повторень + C-обгортка |
-| `firmware/Core/ring_game.{h,hpp,cpp}` | C++20: гра заряд/атака, захист, раунд, цілі + C-обгортка |
+| `firmware/Core/ring_game.{h,hpp,cpp}` | C++20: гра заряд/атака, захист, удар (STRIKE + нахил), раунд, цілі + C-обгортка |
 | `firmware/Core/ring_motion.{h,hpp,cpp}` | Чиста логіка руху на C++20 + C-обгортка: нахил, swing, удари/cooldown |
 | `firmware/Core/ring_queue.hpp` | C++20 кільцева черга фіксованої місткості (використовується в `ring_history`) |
 | `firmware/Core/ring_history.{h,hpp,cpp}` | C++20: ковзне вікно 500 мс на `RingQueue` (середній bend, піковий swing) + C-фасад |
@@ -280,6 +285,5 @@ ctest --test-dir build_san --output-on-failure
 
 ## Наступні етапи
 
-1. Додати удари/нахил у логіку гри (`ring_game`): `STRIKE` як атака за очками, нахил як множник/напрямок.
-2. (Опційно) Покриття тестами gcov/lcov для host-збірки.
-3. Перехід на STM32CubeMX + HAL/LL/CMSIS і FreeRTOS (задачі, черги, ISR → задача) — див. `docs/ROADMAP.md`.
+1. (Опційно) Покриття тестами gcov/lcov для host-збірки.
+2. Перехід на STM32CubeMX + HAL/LL/CMSIS і FreeRTOS (задачі, черги, ISR → задача) — див. `docs/ROADMAP.md`.

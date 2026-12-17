@@ -204,14 +204,16 @@ int main(void) {
                 bool pulling = (ring.state == RING_STATE_PULL);
 
                 RingEvent rep_event = ring_rep_update(&reps, ring.state, now);
-                RingGameResult game_result = ring_game_update(&game, squeezing, pulling, now);
 
                 board_led_set(ring.state != RING_STATE_NEUTRAL);
 
+                /* Read the IMU first: a strike and the current tilt feed the game. */
+                bool motion_strike = false;
                 if (imu_ok) {
                     Mpu6050Sample sample;
                     if (mpu6050_read(&sample)) {
                         if (ring_motion_update(&motion, &sample, now)) {
+                            motion_strike = true;
                             uart1_write_str("STRIKE! #");
                             uart1_write_uint(motion.strikes);
                             uart1_write_str(" swing=");
@@ -222,6 +224,9 @@ int main(void) {
                         }
                     }
                 }
+
+                RingGameResult game_result =
+                    ring_game_update(&game, squeezing, pulling, motion_strike, motion.tilt, now);
 
                 /* 500 ms sliding window: average bend and peak swing. */
                 ring_history_add(ring.bend,
@@ -243,7 +248,15 @@ int main(void) {
                     uart1_write_str("ms\r\n");
                 }
 
-                if (game_result.attack) {
+                if (game_result.strike_attack) {
+                    uart1_write_str("STRIKE ATTACK! +");
+                    uart1_write_uint(game.last_points);
+                    uart1_write_str(" score=");
+                    uart1_write_uint(game.score);
+                    uart1_write_str("/");
+                    uart1_write_uint(RING_GAME_TARGET_SCORE);
+                    uart1_write_str("\r\n");
+                } else if (game_result.attack) {
                     uart1_write_str("ATTACK! +");
                     uart1_write_uint(game.last_points);
                     uart1_write_str(" score=");

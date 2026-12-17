@@ -20,6 +20,7 @@
 - [x] `RingQueue` → застосувати в логіці (`ring_history`: історія семплів 500 мс) і додати тести з ASan/UBSan (окрема задача CI `sanitizers`, `-DRING_SANITIZE=ON`).
 - [ ] Розібратися з `constexpr`, `std::optional`, `std::span`, move-семантикою, `noexcept`.
 - [x] Додати `clang-format` / `clang-tidy` у CI (`.clang-format`, `.clang-tidy`, задачі `format` і `tidy`).
+- [x] Внести `STRIKE` і нахил у `ring_game`: удар — атака 5..10 очок за `|tilt|`, нові тести (54 разом із C-тестом).
 - [ ] (Опційно) Покриття коду тестами (gcov/lcov) для host-збірки.
 
 ## Фаза 2. STM32 HAL/LL/CMSIS + переривання + DMA + FreeRTOS (3 місяці)

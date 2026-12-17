@@ -22,9 +22,11 @@ void game_init(Game& game, std::uint32_t now_ms) noexcept {
     game.attacks = 0U;
     game.misses = 0U;
     game.guards = 0U;
+    game.strikes = 0U;
 }
 
-GameResult game_update(Game& game, bool squeezing, bool pulling, std::uint32_t now_ms) noexcept {
+GameResult game_update(Game& game, bool squeezing, bool pulling, bool strike, std::int32_t tilt,
+                       std::uint32_t now_ms) noexcept {
     GameResult result{};
 
     const std::uint32_t elapsed = now_ms - game.last_update_ms;
@@ -83,6 +85,17 @@ GameResult game_update(Game& game, bool squeezing, bool pulling, std::uint32_t n
         }
     }
 
+    /* ---- Strike: IMU hit, stronger when leaning ---- */
+    if (strike) {
+        const std::uint32_t points = strike_points(tilt);
+        game.last_points = points;
+        game.score += points;
+        ++game.attacks;
+        ++game.strikes;
+        result.attack = true;
+        result.strike_attack = true;
+    }
+
     /* ---- Round timer and target ---- */
     if (game.round_elapsed_ms >= kRoundMs) {
         const std::uint32_t round_score = game.score;
@@ -108,6 +121,18 @@ GameResult game_update(Game& game, bool squeezing, bool pulling, std::uint32_t n
     return result;
 }
 
+std::uint32_t strike_points(std::int32_t tilt) noexcept {
+    /* Clamp first so negation cannot overflow for extreme int32 values. */
+    if (tilt < -kTiltFullScale) {
+        tilt = -kTiltFullScale;
+    } else if (tilt > kTiltFullScale) {
+        tilt = kTiltFullScale;
+    }
+    const auto lean = static_cast<std::uint32_t>((tilt < 0) ? -tilt : tilt);
+    return kStrikeBasePoints +
+           (lean * kStrikeMaxBonus) / static_cast<std::uint32_t>(kTiltFullScale);
+}
+
 std::uint32_t game_charge_percent(const Game& game) noexcept {
     return (game.charge_ms * 100U) / kMaxChargeMs;
 }
@@ -130,11 +155,16 @@ void ring_game_init(RingGame* game, uint32_t now_ms) {
     }
 }
 
-RingGameResult ring_game_update(RingGame* game, bool squeezing, bool pulling, uint32_t now_ms) {
+RingGameResult ring_game_update(RingGame* game, bool squeezing, bool pulling, bool strike,
+                                int32_t tilt, uint32_t now_ms) {
     if (game == nullptr) {
         return RingGameResult{};
     }
-    return ring::game_update(*game, squeezing, pulling, now_ms);
+    return ring::game_update(*game, squeezing, pulling, strike, tilt, now_ms);
+}
+
+uint32_t ring_game_strike_points(int32_t tilt) {
+    return ring::strike_points(tilt);
 }
 
 uint32_t ring_game_charge_percent(const RingGame* game) {
