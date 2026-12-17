@@ -27,6 +27,6 @@ void input_update(Input& input, std::uint16_t raw) noexcept;
 
 [[nodiscard]] const char* state_name(State state) noexcept;
 
-} // namespace ring
+}  // namespace ring
 
 #endif /* RING_INPUT_HPP */

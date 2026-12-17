@@ -46,7 +46,7 @@ TEST(RingQueue, RejectsPushWhenFull) {
     EXPECT_FALSE(q.push(40));  // must not overwrite 10
     EXPECT_EQ(q.size(), 3U);
     EXPECT_EQ(q.pop(), 10);
-    EXPECT_TRUE(q.push(40));   // space again after one pop
+    EXPECT_TRUE(q.push(40));  // space again after one pop
     EXPECT_EQ(q.pop(), 20);
     EXPECT_EQ(q.pop(), 30);
     EXPECT_EQ(q.pop(), 40);
@@ -113,8 +113,8 @@ TEST(RingQueue, ClearEmptiesTheQueue) {
 TEST(RingQueue, WorksWithStructsAndMoves) {
     ring::RingQueue<Sample, 2> q;
     Sample s{1, 2};
-    EXPECT_TRUE(q.push(s));                  // lvalue overload (copy)
-    EXPECT_TRUE(q.push(Sample{3, 4}));       // rvalue overload (move)
+    EXPECT_TRUE(q.push(s));  // lvalue overload (copy)
+    EXPECT_TRUE(q.push(Sample{3, 4}));  // rvalue overload (move)
     EXPECT_FALSE(q.push(Sample{5, 6}));
     EXPECT_EQ(q.pop(), (Sample{1, 2}));
     EXPECT_EQ(q.pop(), (Sample{3, 4}));
@@ -165,4 +165,4 @@ TEST(RingQueue, WorksAtCompileTime) {
     SUCCEED();
 }
 
-} // namespace
+}  // namespace

@@ -11,7 +11,7 @@ bool ssd1306_init(void);
 void ssd1306_clear(void);
 
 /* Draw text using a 5x7 font, one 8-pixel page per row. Returns next x. */
-uint8_t ssd1306_draw_text(uint8_t x, uint8_t page, const char *text);
+uint8_t ssd1306_draw_text(uint8_t x, uint8_t page, const char* text);
 uint8_t ssd1306_draw_uint(uint8_t x, uint8_t page, uint32_t value);
 
 /* Same, but with a leading '-' for negative values. Returns next x. */

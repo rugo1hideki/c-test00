@@ -29,6 +29,6 @@ using Motion = RingMotion;
 /** Current motion strength in deg/s (sum of the three axes). */
 [[nodiscard]] std::uint32_t motion_swing_dps(const Motion& motion) noexcept;
 
-} // namespace ring
+}  // namespace ring
 
 #endif /* RING_MOTION_HPP */

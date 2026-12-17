@@ -4,19 +4,19 @@
 /* APB1 = 8 MHz (HSI, no PLL). 100 kHz standard mode:
  *   CCR   = 8 MHz / (2 * 100 kHz) = 40
  *   TRISE = 8 MHz / 1 MHz + 1     = 9                              */
-#define I2C_PCLK1_MHZ    8U
-#define I2C_CCR_100KHZ   40U
+#define I2C_PCLK1_MHZ 8U
+#define I2C_CCR_100KHZ 40U
 #define I2C_TRISE_100KHZ 9U
 
 /* Roughly 60 ms per wait at 8 MHz; a byte on a 100 kHz bus takes 90 us. */
-#define I2C_TIMEOUT_LOOPS       50000U
+#define I2C_TIMEOUT_LOOPS 50000U
 /* Short timeout for scanning the bus, so a broken bus does not stall boot. */
 #define I2C_PROBE_TIMEOUT_LOOPS 8000U
 
 static I2cStatus g_status = I2C_STATUS_OK;
-static uint32_t  g_sr1    = 0U;
-static uint32_t  g_sr2    = 0U;
-static uint32_t  g_timeout = I2C_TIMEOUT_LOOPS;
+static uint32_t g_sr1 = 0U;
+static uint32_t g_sr2 = 0U;
+static uint32_t g_timeout = I2C_TIMEOUT_LOOPS;
 
 static void record(I2cStatus status) {
     g_status = status;
@@ -36,27 +36,27 @@ uint32_t i2c1_last_sr2(void) {
     return g_sr2;
 }
 
-const char *i2c1_status_name(I2cStatus status) {
+const char* i2c1_status_name(I2cStatus status) {
     switch (status) {
-    case I2C_STATUS_OK:    return "ok";
-    case I2C_STATUS_BUSY:  return "bus stuck busy";
-    case I2C_STATUS_START: return "START not generated";
-    case I2C_STATUS_ADDR:  return "address not acknowledged";
-    case I2C_STATUS_DATA:  return "data not accepted";
-    case I2C_STATUS_RX:    return "no data received";
-    case I2C_STATUS_ARG:   return "bad arguments";
+        case I2C_STATUS_OK: return "ok";
+        case I2C_STATUS_BUSY: return "bus stuck busy";
+        case I2C_STATUS_START: return "START not generated";
+        case I2C_STATUS_ADDR: return "address not acknowledged";
+        case I2C_STATUS_DATA: return "data not accepted";
+        case I2C_STATUS_RX: return "no data received";
+        case I2C_STATUS_ARG: return "bad arguments";
     }
     return "unknown";
 }
 
 /* Put the peripheral back into a known state (also frees a stuck bus). */
 static void reset_peripheral(void) {
-    I2C1->CR1  = I2C_CR1_SWRST;
-    I2C1->CR1  = 0U;
-    I2C1->CR2   = I2C_PCLK1_MHZ;
-    I2C1->CCR   = I2C_CCR_100KHZ;
+    I2C1->CR1 = I2C_CR1_SWRST;
+    I2C1->CR1 = 0U;
+    I2C1->CR2 = I2C_PCLK1_MHZ;
+    I2C1->CCR = I2C_CCR_100KHZ;
     I2C1->TRISE = I2C_TRISE_100KHZ;
-    I2C1->CR1   = I2C_CR1_PE;
+    I2C1->CR1 = I2C_CR1_PE;
 }
 
 static bool wait_sr1(uint32_t mask, bool set) {
@@ -140,13 +140,13 @@ void i2c1_init(void) {
     /* PB6/PB7: alternate function open-drain, 50 MHz -> 0xF each.
      * Open-drain needs external pull-ups (see wokwi/diagram.json). */
     GPIOB->CRL &= ~(0xFFU << 24U);
-    GPIOB->CRL |=  (0xFFU << 24U);
+    GPIOB->CRL |= (0xFFU << 24U);
 
     reset_peripheral();
     g_status = I2C_STATUS_OK;
 }
 
-bool i2c1_write(uint8_t address, const uint8_t *data, uint16_t length) {
+bool i2c1_write(uint8_t address, const uint8_t* data, uint16_t length) {
     if ((data == 0) || (length == 0U)) {
         record(I2C_STATUS_ARG);
         return false;
@@ -182,7 +182,7 @@ bool i2c1_write_reg(uint8_t address, uint8_t reg, uint8_t value) {
     return i2c1_write(address, data, 2U);
 }
 
-bool i2c1_read_regs(uint8_t address, uint8_t reg, uint8_t *data, uint16_t length) {
+bool i2c1_read_regs(uint8_t address, uint8_t reg, uint8_t* data, uint16_t length) {
     if ((data == 0) || (length == 0U)) {
         record(I2C_STATUS_ARG);
         return false;
@@ -235,7 +235,7 @@ bool i2c1_read_regs(uint8_t address, uint8_t reg, uint8_t *data, uint16_t length
             stop();
             return false;
         }
-        I2C1->CR1 &= ~I2C_CR1_ACK;               /* NACK the very last byte */
+        I2C1->CR1 &= ~I2C_CR1_ACK; /* NACK the very last byte */
         data[length - 2U] = (uint8_t)I2C1->DR;
         data[length - 1U] = (uint8_t)I2C1->DR;
     }

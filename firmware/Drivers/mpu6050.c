@@ -3,17 +3,17 @@
 #include "stm32f103_hal_bare.h"
 
 /* Register map (only the registers we use). */
-#define REG_CONFIG       0x1AU
-#define REG_GYRO_CONFIG  0x1BU
+#define REG_CONFIG 0x1AU
+#define REG_GYRO_CONFIG 0x1BU
 #define REG_ACCEL_CONFIG 0x1CU
 #define REG_ACCEL_XOUT_H 0x3BU
-#define REG_PWR_MGMT_1   0x6BU
-#define REG_WHO_AM_I     0x75U
+#define REG_PWR_MGMT_1 0x6BU
+#define REG_WHO_AM_I 0x75U
 
-#define WHO_AM_I_VALUE   0x68U
+#define WHO_AM_I_VALUE 0x68U
 
 /* MPU6050 sends big-endian 16-bit values. */
-static int16_t be16(const uint8_t *p) {
+static int16_t be16(const uint8_t* p) {
     uint16_t value = (uint16_t)((uint16_t)p[0] << 8) | (uint16_t)p[1];
     return (int16_t)value;
 }
@@ -48,7 +48,7 @@ bool mpu6050_init(void) {
     return true;
 }
 
-bool mpu6050_read(Mpu6050Sample *sample) {
+bool mpu6050_read(Mpu6050Sample* sample) {
     if (sample == 0) {
         return false;
     }

@@ -6,7 +6,7 @@ namespace ring {
 
 void history_push(History& history, const HistorySample& sample) noexcept {
     if (history.full()) {
-        (void)history.pop();  /* drop the oldest sample to make room */
+        (void)history.pop(); /* drop the oldest sample to make room */
     }
     (void)history.push(sample);
 }
@@ -42,7 +42,7 @@ std::uint32_t history_peak_swing(const History& history) noexcept {
     return peak;
 }
 
-} // namespace ring
+}  // namespace ring
 
 namespace {
 
@@ -50,7 +50,7 @@ namespace {
    It lives in .bss (no heap, no dynamic initialization). */
 ring::History g_history;
 
-} // namespace
+}  // namespace
 
 /* C ABI for main.c: same C++ core, thin wrappers. */
 extern "C" {
@@ -75,4 +75,4 @@ uint32_t ring_history_peak_swing(void) {
     return ring::history_peak_swing(g_history);
 }
 
-} // extern "C"
+}  // extern "C"

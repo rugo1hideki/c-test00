@@ -10,8 +10,8 @@ namespace ring {
 
 /** One control-loop sample kept in the short-term history. */
 struct HistorySample {
-    std::int16_t bend = 0;        /* filtered bend, -1000..+1000 */
-    std::uint16_t swing_dps = 0;  /* smoothed swing strength, deg/s */
+    std::int16_t bend = 0; /* filtered bend, -1000..+1000 */
+    std::uint16_t swing_dps = 0; /* smoothed swing strength, deg/s */
 };
 
 /** 25 samples x 20 ms = 500 ms sliding window (same period as the OLED refresh). */
@@ -32,6 +32,6 @@ void history_clear(History& history) noexcept;
 /** Largest swing in deg/s over the window, 0 when the history is empty. */
 [[nodiscard]] std::uint32_t history_peak_swing(const History& history) noexcept;
 
-} // namespace ring
+}  // namespace ring
 
 #endif /* RING_HISTORY_HPP */

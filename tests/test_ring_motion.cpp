@@ -10,8 +10,8 @@ using ring::Motion;
 
 constexpr std::int16_t kAccel1g = static_cast<std::int16_t>(MPU6050_ACCEL_LSB_PER_G);
 
-Mpu6050Sample make_sample(std::int16_t ax, std::int16_t ay, std::int16_t az,
-                          std::int16_t gx, std::int16_t gy, std::int16_t gz) noexcept {
+Mpu6050Sample make_sample(std::int16_t ax, std::int16_t ay, std::int16_t az, std::int16_t gx,
+                          std::int16_t gy, std::int16_t gz) noexcept {
     Mpu6050Sample sample{};
     sample.accel_x = ax;
     sample.accel_y = ay;
@@ -105,15 +105,14 @@ TEST(RingMotion, TiltFullScaleIsBounded) {
         (void)ring::motion_update(motion, on_side, i * 20U);
     }
     EXPECT_LE(motion.tilt, 1000);
-    EXPECT_GE(motion.tilt, 990);  /* ax / (|ax| + 0) = 1.0 -> 1000 */
+    EXPECT_GE(motion.tilt, 990); /* ax / (|ax| + 0) = 1.0 -> 1000 */
 }
 
 TEST(RingMotion, StrikeDetectionAndCooldown) {
     Motion motion{};
     const Mpu6050Sample still = still_sample();
     /* 200 deg/s on two axes: 400 deg/s total, well above the 150 threshold. */
-    const Mpu6050Sample hit = make_sample(0, 0, kAccel1g,
-                                          dps_to_raw(200), dps_to_raw(200), 0);
+    const Mpu6050Sample hit = make_sample(0, 0, kAccel1g, dps_to_raw(200), dps_to_raw(200), 0);
 
     EXPECT_FALSE(ring::motion_update(motion, still, 0U));
 
@@ -146,15 +145,15 @@ TEST(RingMotion, StrikeDetectionAndCooldown) {
 TEST(RingMotion, StrikeThresholdBoundary) {
     /* Just below the threshold: no strike. */
     Motion motion{};
-    const Mpu6050Sample below = make_sample(
-        0, 0, kAccel1g, static_cast<std::int16_t>(ring::kStrikeRaw - 1), 0, 0);
+    const Mpu6050Sample below =
+        make_sample(0, 0, kAccel1g, static_cast<std::int16_t>(ring::kStrikeRaw - 1), 0, 0);
     EXPECT_FALSE(ring::motion_update(motion, below, 0U));
     EXPECT_EQ(motion.strikes, 0U);
 
     /* Exactly at the threshold: strike. */
     motion = Motion{};
-    const Mpu6050Sample at = make_sample(
-        0, 0, kAccel1g, static_cast<std::int16_t>(ring::kStrikeRaw), 0, 0);
+    const Mpu6050Sample at =
+        make_sample(0, 0, kAccel1g, static_cast<std::int16_t>(ring::kStrikeRaw), 0, 0);
     EXPECT_TRUE(ring::motion_update(motion, at, 0U));
     EXPECT_EQ(motion.strikes, 1U);
 }
@@ -178,8 +177,7 @@ TEST(RingMotion, ReleaseHysteresis) {
 
 TEST(RingMotion, SwingStrengthIsSmoothedInDegreesPerSecond) {
     Motion motion{};
-    const Mpu6050Sample moving = make_sample(
-        0, 0, kAccel1g, dps_to_raw(200), dps_to_raw(200), 0);
+    const Mpu6050Sample moving = make_sample(0, 0, kAccel1g, dps_to_raw(200), dps_to_raw(200), 0);
 
     for (std::uint32_t i = 0U; i < 40U; ++i) {
         (void)ring::motion_update(motion, moving, i * 20U);
@@ -204,7 +202,7 @@ TEST(RingMotion, CApiForwardsToCppImplementation) {
 
     EXPECT_TRUE(ring_motion_update(&motion, &hit, 0U));
     EXPECT_EQ(motion.strikes, 1U);
-    EXPECT_EQ(ring_motion_swing_dps(&motion), 50U);  /* 200 / 4 on the first sample */
+    EXPECT_EQ(ring_motion_swing_dps(&motion), 50U); /* 200 / 4 on the first sample */
 }
 
-} // namespace
+}  // namespace

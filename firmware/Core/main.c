@@ -9,10 +9,10 @@
 #include "stm32f103_hal_bare.h"
 
 #define CALIBRATION_SAMPLES 32U
-#define SAMPLE_PERIOD_MS    20U
-#define REPORT_PERIOD_MS    200U
-#define DISPLAY_PERIOD_MS   500U
-#define OLED_ATTEMPTS       3U
+#define SAMPLE_PERIOD_MS 20U
+#define REPORT_PERIOD_MS 200U
+#define DISPLAY_PERIOD_MS 500U
+#define OLED_ATTEMPTS 3U
 
 /* Explain why the OLED did not answer: bus problem vs. wrong address vs. wiring. */
 static void report_oled_failure(void) {
@@ -71,11 +71,8 @@ static void report_imu_failure(void) {
     uart1_write_str(") - motion disabled\r\n");
 }
 
-static void update_display(const RingInput *ring,
-                           const RingRepCounter *reps,
-                           const RingGame *game,
-                           const RingMotion *motion,
-                           bool imu_ok) {
+static void update_display(const RingInput* ring, const RingRepCounter* reps, const RingGame* game,
+                           const RingMotion* motion, bool imu_ok) {
     uint8_t x;
 
     ssd1306_clear();
@@ -204,7 +201,7 @@ int main(void) {
                 ring_input_update(&ring, raw);
 
                 bool squeezing = (ring.state == RING_STATE_SQUEEZE);
-                bool pulling   = (ring.state == RING_STATE_PULL);
+                bool pulling = (ring.state == RING_STATE_PULL);
 
                 RingEvent rep_event = ring_rep_update(&reps, ring.state, now);
                 RingGameResult game_result = ring_game_update(&game, squeezing, pulling, now);

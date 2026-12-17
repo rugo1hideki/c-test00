@@ -1,9 +1,9 @@
 #include "ssd1306.h"
 #include "i2c1.h"
 
-#define SSD1306_WIDTH      128U
-#define SSD1306_PAGES      8U
-#define SSD1306_FB_SIZE    (SSD1306_WIDTH * SSD1306_PAGES)
+#define SSD1306_WIDTH 128U
+#define SSD1306_PAGES 8U
+#define SSD1306_FB_SIZE (SSD1306_WIDTH * SSD1306_PAGES)
 
 /* 5x7 ASCII font for characters 0x20..0x5A (space through 'Z'). */
 static const uint8_t g_font5x7[59][5] = {
@@ -65,7 +65,7 @@ static const uint8_t g_font5x7[59][5] = {
     {0x3F, 0x40, 0x38, 0x40, 0x3F}, /* W */
     {0x63, 0x14, 0x08, 0x14, 0x63}, /* X */
     {0x07, 0x08, 0x70, 0x08, 0x07}, /* Y */
-    {0x61, 0x51, 0x49, 0x45, 0x43}  /* Z */
+    {0x61, 0x51, 0x49, 0x45, 0x43} /* Z */
 };
 
 static uint8_t g_framebuffer[SSD1306_FB_SIZE];
@@ -83,7 +83,7 @@ static void draw_char(uint8_t x, uint8_t page, char c) {
         c = '?';
     }
 
-    const uint8_t *glyph = g_font5x7[(uint8_t)c - 0x20U];
+    const uint8_t* glyph = g_font5x7[(uint8_t)c - 0x20U];
     for (uint8_t col = 0U; col < 5U; col++) {
         uint8_t bits = glyph[col];
         for (uint8_t row = 0U; row < 7U; row++) {
@@ -103,7 +103,7 @@ void ssd1306_clear(void) {
     }
 }
 
-uint8_t ssd1306_draw_text(uint8_t x, uint8_t page, const char *text) {
+uint8_t ssd1306_draw_text(uint8_t x, uint8_t page, const char* text) {
     if ((text == 0) || (page >= SSD1306_PAGES)) {
         return x;
     }
@@ -151,22 +151,22 @@ uint8_t ssd1306_draw_int(uint8_t x, uint8_t page, int32_t value) {
 
 bool ssd1306_init(void) {
     static const uint8_t init_sequence[] = {
-        0xAEU,       /* display off */
-        0xD5U, 0x80U,/* clock divide ratio */
-        0xA8U, 0x3FU,/* multiplex ratio 1/64 */
-        0xD3U, 0x00U,/* display offset */
-        0x40U,       /* start line 0 */
-        0x8DU, 0x14U,/* charge pump on */
-        0x20U, 0x00U,/* horizontal addressing mode */
-        0xA1U,       /* segment remap */
-        0xC8U,       /* COM scan direction remapped */
-        0xDAU, 0x12U,/* COM pins */
-        0x81U, 0xCFU,/* contrast */
-        0xD9U, 0xF1U,/* pre-charge period */
-        0xDBU, 0x40U,/* VCOMH deselect level */
-        0xA4U,       /* display follows RAM */
-        0xA6U,       /* normal (not inverted) */
-        0xAFU        /* display on */
+        0xAEU, /* display off */
+        0xD5U, 0x80U, /* clock divide ratio */
+        0xA8U, 0x3FU, /* multiplex ratio 1/64 */
+        0xD3U, 0x00U, /* display offset */
+        0x40U, /* start line 0 */
+        0x8DU, 0x14U, /* charge pump on */
+        0x20U, 0x00U, /* horizontal addressing mode */
+        0xA1U, /* segment remap */
+        0xC8U, /* COM scan direction remapped */
+        0xDAU, 0x12U, /* COM pins */
+        0x81U, 0xCFU, /* contrast */
+        0xD9U, 0xF1U, /* pre-charge period */
+        0xDBU, 0x40U, /* VCOMH deselect level */
+        0xA4U, /* display follows RAM */
+        0xA6U, /* normal (not inverted) */
+        0xAFU /* display on */
     };
 
     for (uint32_t i = 0U; i < (uint32_t)sizeof(init_sequence); i++) {

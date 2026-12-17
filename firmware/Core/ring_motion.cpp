@@ -6,7 +6,7 @@ constexpr std::int32_t abs32(std::int32_t value) noexcept {
     return (value < 0) ? -value : value;
 }
 
-} // namespace
+}  // namespace
 
 namespace ring {
 
@@ -38,8 +38,8 @@ bool motion_update(Motion& motion, const Mpu6050Sample& sample, std::uint32_t no
         if (swing_now >= kStrikeRaw) {
             motion.shake = true;
 
-            const bool cooling = (motion.strikes > 0U) &&
-                                 ((now_ms - motion.last_strike_ms) < kCooldownMs);
+            const bool cooling =
+                (motion.strikes > 0U) && ((now_ms - motion.last_strike_ms) < kCooldownMs);
             if (!cooling) {
                 ++motion.strikes;
                 motion.last_strike_ms = now_ms;
@@ -60,7 +60,7 @@ std::uint32_t motion_swing_dps(const Motion& motion) noexcept {
     return static_cast<std::uint32_t>(motion.swing / MPU6050_GYRO_LSB_PER_DPS);
 }
 
-} // namespace ring
+}  // namespace ring
 
 /* C ABI for the C parts of the firmware (main.c):
  * keeps calling code simple while the logic stays in C++ with tests. */
@@ -86,4 +86,4 @@ uint32_t ring_motion_swing_dps(const RingMotion* motion) {
     return ring::motion_swing_dps(*motion);
 }
 
-} // extern "C"
+}  // extern "C"

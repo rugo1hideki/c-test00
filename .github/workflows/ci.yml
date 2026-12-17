@@ -21,6 +21,48 @@ jobs:
       - name: Run host tests
         run: ctest --test-dir build_host --output-on-failure
 
+  format:
+    name: Formatting (clang-format)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install clang-format
+        run: sudo apt-get update && sudo apt-get install -y clang-format
+
+      - name: Check formatting
+        run: |
+          clang-format --version
+          git ls-files '*.c' '*.h' '*.cpp' '*.hpp' | xargs clang-format --dry-run --Werror
+
+  tidy:
+    name: Static analysis (clang-tidy)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Install clang-tidy
+        run: sudo apt-get update && sudo apt-get install -y clang-tidy
+
+      - name: Configure host build (compile_commands.json)
+        run: cmake -B build_host -G Ninja -DCMAKE_BUILD_TYPE=Debug
+
+      - name: Run clang-tidy on C++ logic and tests
+        run: |
+          clang-tidy --version
+          clang-tidy -p build_host --warnings-as-errors='*' \
+            firmware/Core/ring_input.cpp \
+            firmware/Core/ring_rep.cpp \
+            firmware/Core/ring_game.cpp \
+            firmware/Core/ring_motion.cpp \
+            firmware/Core/ring_history.cpp \
+            tests/test_ring_queue.cpp \
+            tests/test_ring_input.cpp \
+            tests/test_ring_rep.cpp \
+            tests/test_ring_game.cpp \
+            tests/test_ring_motion.cpp \
+            tests/test_ring_history.cpp
+
   sanitizers:
     name: Host tests (ASan + UBSan)
     runs-on: ubuntu-latest

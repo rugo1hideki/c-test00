@@ -13,12 +13,12 @@ extern "C" {
 /* Shorter squeeze produces a miss instead of an attack. */
 #define RING_GAME_MIN_CHARGE_MS 300U
 /* Hold pull for at least this long, then release, to score a guard. */
-#define RING_GAME_MIN_PULL_MS   300U
-#define RING_GAME_GUARD_POINTS  2U
+#define RING_GAME_MIN_PULL_MS 300U
+#define RING_GAME_GUARD_POINTS 2U
 
 /* Round lasts 30 seconds; reaching the target score wins the round. */
-#define RING_GAME_ROUND_MS      30000U
-#define RING_GAME_TARGET_SCORE  30U
+#define RING_GAME_ROUND_MS 30000U
+#define RING_GAME_TARGET_SCORE 30U
 
 typedef struct {
     bool attack;
@@ -33,13 +33,13 @@ typedef struct {
     uint32_t round_elapsed_ms;
 
     bool charging;
-    uint32_t charge_ms;     /* 0 .. RING_GAME_MAX_CHARGE_MS */
+    uint32_t charge_ms; /* 0 .. RING_GAME_MAX_CHARGE_MS */
 
     bool pulling;
-    uint32_t pull_ms;       /* 0 .. RING_GAME_MIN_PULL_MS (capped) */
+    uint32_t pull_ms; /* 0 .. RING_GAME_MIN_PULL_MS (capped) */
 
     uint32_t last_points;
-    uint32_t score;         /* current round score */
+    uint32_t score; /* current round score */
     uint32_t best_score;
     uint32_t level;
     uint32_t round;
@@ -48,7 +48,7 @@ typedef struct {
     uint32_t guards;
 } RingGame;
 
-void ring_game_init(RingGame *game, uint32_t now_ms);
+void ring_game_init(RingGame* game, uint32_t now_ms);
 
 /**
  * @brief "Charge, attack, guard" mini-game with rounds and targets.
@@ -59,10 +59,10 @@ void ring_game_init(RingGame *game, uint32_t now_ms);
  * Round lasts 30 s; if score >= 30 the round is won and level increases.
  * Call every sample for accurate charge/pull/timer timing.
  */
-RingGameResult ring_game_update(RingGame *game, bool squeezing, bool pulling, uint32_t now_ms);
+RingGameResult ring_game_update(RingGame* game, bool squeezing, bool pulling, uint32_t now_ms);
 
-uint32_t ring_game_charge_percent(const RingGame *game);
-uint32_t ring_game_time_left_ms(const RingGame *game);
+uint32_t ring_game_charge_percent(const RingGame* game);
+uint32_t ring_game_time_left_ms(const RingGame* game);
 
 #ifdef __cplusplus
 }

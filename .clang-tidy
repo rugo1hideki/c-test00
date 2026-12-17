@@ -1,0 +1,21 @@
+# clang-tidy checks for the C++20 logic modules and their GoogleTest suites.
+# Run locally (after configuring build_host):
+#   clang-tidy -p build_host --warnings-as-errors='*' firmware/Core/ring_input.cpp ...
+Checks: >
+  -*,
+  bugprone-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-narrowing-conversions,
+  clang-analyzer-*,
+  modernize-*,
+  -modernize-avoid-c-arrays,
+  -modernize-use-designated-initializers,
+  -modernize-use-nodiscard,
+  -modernize-use-trailing-return-type,
+  performance-*,
+  -performance-move-const-arg,
+  portability-*
+WarningsAsErrors: ''
+HeaderFilterRegex: 'firmware/Core/.*'
+FormatStyle: file

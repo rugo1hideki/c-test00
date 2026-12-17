@@ -40,8 +40,8 @@ public:
      * Append an item at the back.
      * @return false if the queue is full (the oldest item stays intact).
      */
-    [[nodiscard]] constexpr bool push(const T& value)
-        noexcept(std::is_nothrow_copy_assignable_v<T>) {
+    [[nodiscard]] constexpr bool
+    push(const T& value) noexcept(std::is_nothrow_copy_assignable_v<T>) {
         if (full()) {
             return false;
         }
@@ -52,8 +52,7 @@ public:
     }
 
     /** Move an item in (avoids a copy for larger structs). */
-    [[nodiscard]] constexpr bool push(T&& value)
-        noexcept(std::is_nothrow_move_assignable_v<T>) {
+    [[nodiscard]] constexpr bool push(T&& value) noexcept(std::is_nothrow_move_assignable_v<T>) {
         if (full()) {
             return false;
         }
@@ -67,8 +66,8 @@ public:
      * Remove the oldest item.
      * @return the item, or std::nullopt if the queue is empty.
      */
-    [[nodiscard]] constexpr std::optional<T> pop()
-        noexcept(std::is_nothrow_move_constructible_v<T>) {
+    [[nodiscard]] constexpr std::optional<T>
+    pop() noexcept(std::is_nothrow_move_constructible_v<T>) {
         if (empty()) {
             return std::nullopt;
         }
@@ -107,11 +106,11 @@ private:
     }
 
     std::array<T, Capacity> storage_{};
-    size_type head_ = 0U;   // index of the oldest item
-    size_type tail_ = 0U;   // index where the next push() goes
+    size_type head_ = 0U;  // index of the oldest item
+    size_type tail_ = 0U;  // index where the next push() goes
     size_type count_ = 0U;  // avoids full/empty ambiguity of head == tail
 };
 
-} // namespace ring
+}  // namespace ring
 
 #endif /* RING_QUEUE_HPP */

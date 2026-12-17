@@ -27,12 +27,12 @@ Event rep_update(RepCounter& counter, State state, std::uint32_t now_ms) noexcep
 const char* event_name(Event event) noexcept {
     switch (event) {
         case RING_EVENT_SQUEEZE_START: return "SQUEEZE_START";
-        case RING_EVENT_SQUEEZE_END:   return "SQUEEZE_END";
-        default:                       return "NONE";
+        case RING_EVENT_SQUEEZE_END: return "SQUEEZE_END";
+        default: return "NONE";
     }
 }
 
-} // namespace ring
+}  // namespace ring
 
 /* C ABI for main.c and the rest of the C firmware. */
 extern "C" {
@@ -54,4 +54,4 @@ const char* ring_event_name(RingEvent event) {
     return ring::event_name(event);
 }
 
-} // extern "C"
+}  // extern "C"

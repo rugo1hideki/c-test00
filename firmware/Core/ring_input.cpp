@@ -25,11 +25,10 @@ void input_update(Input& input, std::uint16_t raw) noexcept {
         input.filter_index = 0U;
     }
 
-    input.filtered_raw =
-        static_cast<std::uint16_t>(input.filter_sum / RING_FILTER_WINDOW);
+    input.filtered_raw = static_cast<std::uint16_t>(input.filter_sum / RING_FILTER_WINDOW);
 
-    const std::int32_t delta = static_cast<std::int32_t>(input.filtered_raw) -
-                               static_cast<std::int32_t>(input.center_raw);
+    const std::int32_t delta =
+        static_cast<std::int32_t>(input.filtered_raw) - static_cast<std::int32_t>(input.center_raw);
     std::int32_t bend = (delta * static_cast<std::int32_t>(RING_BEND_MAX)) /
                         static_cast<std::int32_t>(RING_ADC_FULL_SCALE);
 
@@ -67,9 +66,7 @@ void input_update(Input& input, std::uint16_t raw) noexcept {
             }
             break;
 
-        default:
-            input.state = RING_STATE_NEUTRAL;
-            break;
+        default: input.state = RING_STATE_NEUTRAL; break;
     }
 
     input.state_changed = (input.state != previous);
@@ -79,12 +76,12 @@ const char* state_name(State state) noexcept {
     switch (state) {
         case RING_STATE_NEUTRAL: return "NEUTRAL";
         case RING_STATE_SQUEEZE: return "SQUEEZE";
-        case RING_STATE_PULL:    return "PULL";
-        default:                 return "UNKNOWN";
+        case RING_STATE_PULL: return "PULL";
+        default: return "UNKNOWN";
     }
 }
 
-} // namespace ring
+}  // namespace ring
 
 /* C ABI for main.c and the rest of the C firmware. */
 extern "C" {
@@ -105,4 +102,4 @@ const char* ring_state_name(RingState state) {
     return ring::state_name(state);
 }
 
-} // extern "C"
+}  // extern "C"

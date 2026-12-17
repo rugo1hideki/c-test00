@@ -46,8 +46,8 @@ TEST(RingHistory, FullWindowDropsOldestSamples) {
 
     ASSERT_EQ(ring::history_size(history), ring::kHistoryCapacity);
     EXPECT_TRUE(history.full());
-    EXPECT_EQ(history[0].bend, -50);   /* sample 5, not sample 0 */
-    EXPECT_EQ(history[24].bend, 190);  /* sample 29 */
+    EXPECT_EQ(history[0].bend, -50); /* sample 5, not sample 0 */
+    EXPECT_EQ(history[24].bend, 190); /* sample 29 */
     EXPECT_EQ(history[0].swing_dps, 5U);
     EXPECT_EQ(history[24].swing_dps, 29U);
 }
@@ -126,4 +126,4 @@ TEST(RingHistory, CApiUsesStaticWindow) {
     EXPECT_EQ(ring_history_count(), 0U);
 }
 
-} // namespace
+}  // namespace

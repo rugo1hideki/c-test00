@@ -96,11 +96,11 @@ TEST(RingInput, PullEnterAndHysteresis) {
     feed(input, 2848U, RING_FILTER_WINDOW);
     EXPECT_EQ(input.bend, 390);
     EXPECT_EQ(input.state, RING_STATE_PULL);
-    EXPECT_FALSE(input.state_changed);  /* transition happened earlier during the feed */
+    EXPECT_FALSE(input.state_changed); /* transition happened earlier during the feed */
 
     feed(input, 2548U, RING_FILTER_WINDOW);
     EXPECT_EQ(input.bend, 244);
-    EXPECT_EQ(input.state, RING_STATE_PULL);  /* hysteresis keeps PULL */
+    EXPECT_EQ(input.state, RING_STATE_PULL); /* hysteresis keeps PULL */
 
     feed(input, 2248U, RING_FILTER_WINDOW);
     EXPECT_EQ(input.bend, 97);
@@ -136,7 +136,7 @@ TEST(RingInput, StateNames) {
     EXPECT_STREQ(ring::state_name(RING_STATE_NEUTRAL), "NEUTRAL");
     EXPECT_STREQ(ring::state_name(RING_STATE_SQUEEZE), "SQUEEZE");
     EXPECT_STREQ(ring::state_name(RING_STATE_PULL), "PULL");
-    volatile int unknown = 99;  /* runtime value: avoids -Wconversion on the cast */
+    volatile int unknown = 99; /* runtime value: avoids -Wconversion on the cast */
     EXPECT_STREQ(ring::state_name(static_cast<RingState>(unknown)), "UNKNOWN");
 }
 
@@ -154,4 +154,4 @@ TEST(RingInput, CApiForwardsToCppImplementation) {
     ring_input_update(nullptr, 4095U);
 }
 
-} // namespace
+}  // namespace

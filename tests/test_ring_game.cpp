@@ -204,4 +204,4 @@ TEST(RingGame, CApiForwardsToCppImplementation) {
     EXPECT_EQ(ring_game_time_left_ms(nullptr), 0U);
 }
 
-} // namespace
+}  // namespace

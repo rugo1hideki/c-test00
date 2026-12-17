@@ -24,8 +24,7 @@ void game_init(Game& game, std::uint32_t now_ms) noexcept {
     game.guards = 0U;
 }
 
-GameResult game_update(Game& game, bool squeezing, bool pulling,
-                       std::uint32_t now_ms) noexcept {
+GameResult game_update(Game& game, bool squeezing, bool pulling, std::uint32_t now_ms) noexcept {
     GameResult result{};
 
     const std::uint32_t elapsed = now_ms - game.last_update_ms;
@@ -49,7 +48,7 @@ GameResult game_update(Game& game, bool squeezing, bool pulling,
         game.charge_ms = 0U;
 
         if (charge >= kMinChargeMs) {
-            game.last_points = charge / 100U;  /* 3..10 points */
+            game.last_points = charge / 100U; /* 3..10 points */
             game.score += game.last_points;
             ++game.attacks;
             result.attack = true;
@@ -120,7 +119,7 @@ std::uint32_t game_time_left_ms(const Game& game) noexcept {
     return kRoundMs - game.round_elapsed_ms;
 }
 
-} // namespace ring
+}  // namespace ring
 
 /* C ABI for main.c and the rest of the C firmware. */
 extern "C" {
@@ -146,4 +145,4 @@ uint32_t ring_game_time_left_ms(const RingGame* game) {
     return (game == nullptr) ? 0U : ring::game_time_left_ms(*game);
 }
 
-} // extern "C"
+}  // extern "C"

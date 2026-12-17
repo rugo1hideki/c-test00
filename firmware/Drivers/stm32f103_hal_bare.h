@@ -17,11 +17,11 @@ void board_delay_ms(uint32_t ms);
 void board_led_set(bool on);
 
 /* Read one 12-bit sample from ADC1 channel 0 (PA0). Returns false on timeout. */
-bool board_adc1_read(uint16_t *raw);
+bool board_adc1_read(uint16_t* raw);
 
 /* Blocking single-byte/string/number TX over USART1 (PA9 = TX, 115200 8N1) */
 void uart1_write_char(char c);
-void uart1_write_str(const char *str);
+void uart1_write_str(const char* str);
 void uart1_write_uint(uint32_t value);
 void uart1_write_int(int32_t value);
 

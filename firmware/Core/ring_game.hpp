@@ -32,6 +32,6 @@ void game_init(Game& game, std::uint32_t now_ms) noexcept;
 [[nodiscard]] std::uint32_t game_charge_percent(const Game& game) noexcept;
 [[nodiscard]] std::uint32_t game_time_left_ms(const Game& game) noexcept;
 
-} // namespace ring
+}  // namespace ring
 
 #endif /* RING_GAME_HPP */
