@@ -30,7 +30,10 @@
   - якщо MPU6050 не відповідає, гра працює далі: в Serial буде `MPU6050: not available (...) - motion disabled`,
     а в OLED замість руху — `SWING - NO IMU`;
   - рух поки лише вимірюється і показується — в очки гри він ще не входить (наступний етап).
-- Вивід у Serial Monitor кожні 200 мс (додано `tilt=.. swing=..dps str=..`; подія `STRIKE! #n ...`).
+- **Історія семплів 500 мс** (`ring_history`, на основі C++ шаблону `ring::RingQueue`): ковзне вікно з останніх
+  25 семплів (25 × 20 мс); у Serial Monitor додано `avgBend=..` (середній згин за вікно) та `peakSwing=..`
+  (пікова сила руху в °/с за вікно).
+- Вивід у Serial Monitor кожні 200 мс (додано `tilt=.. swing=..dps str=.. avgBend=.. peakSwing=..`; подія `STRIKE! #n ...`).
 - Вбудований LED `PC13` світиться, коли стан не `NEUTRAL`.
 
 ## Збірка прошивки
@@ -131,7 +134,7 @@ SQUEEZE hold+release = ATTACK; PULL hold+release = GUARD
 Shake the IMU = STRIKE
 Round: 30s, target 30 points
 --- ROUND 1 START ---
-raw=2048 filt=2048 bend=0 state=NEUTRAL charge=0% left=30s score=0/30 lvl=1 reps=0 tilt=0 swing=0dps str=0
+raw=2048 filt=2048 bend=0 state=NEUTRAL charge=0% left=30s score=0/30 lvl=1 reps=0 tilt=0 swing=0dps str=0 avgBend=0 peakSwing=0
 EVENT: -> SQUEEZE
 SQUEEZE_START
 SQUEEZE_END  REP #1 held=500ms
@@ -152,9 +155,21 @@ cmake --build build_host
 ctest --test-dir build_host --output-on-failure
 ```
 
-CTest запускає 43 тести: 1 C-тест (`ssd1306`) і 42 тести GoogleTest —
-9 для `ring_queue`, 8 для `ring_input`, 5 для `ring_rep`, 8 для `ring_game`, 12 для `ring_motion`
+CTest запускає 52 тести: 1 C-тест (`ssd1306`) і 51 тест GoogleTest —
+10 для `ring_queue`, 8 для `ring_input`, 5 для `ring_rep`, 8 для `ring_game`, 12 для `ring_motion`, 8 для `ring_history`
 (кожен `TEST(...)` — окремий тест; GoogleTest-бінарники лінкують справжні `firmware/Core/*.cpp`, що йдуть у прошивку).
+
+Додатково можна зібрати host-тести з **AddressSanitizer + UndefinedBehaviorSanitizer** (ловлять вихід за межі масиву,
+некоректні приведення, переповнення знакових чисел, use-after-free тощо):
+
+```bash
+cmake -B build_san -G Ninja -DCMAKE_BUILD_TYPE=Debug -DRING_SANITIZE=ON
+cmake --build build_san
+ctest --test-dir build_san --output-on-failure
+```
+
+На Windows у MSYS2 UCRT64 немає бібліотек `libasan`/`libubsan`, тому там цей режим не збереться — його запускає
+окрема задача CI `sanitizers` на Ubuntu.
 
 Що перевіряється:
 - `test_ssd1306` підміняє `i2c1_write()` заглушкою, тому драйвер OLED перевіряється без заліза:
@@ -170,8 +185,11 @@ CTest запускає 43 тести: 1 C-тест (`ssd1306`) і 42 тести 
   нахил ±500, шумовий поріг, межі, удари + cooldown, гістерезис (60/150 °/с), swing,
   `NULL`-аргументи C-обгортки та те, що C API коректно викликає C++ реалізацію;
 - `test_ring_queue` (C++20, GoogleTest) — шаблонна черга `ring::RingQueue<T, Capacity>` без динамічної памʼяті:
-  FIFO-порядок, переповнення, обхід по колу, `front()`, `clear()`, структури й move-only типи,
-  а також використання у `constexpr` (перевірка компілятором під час збірки).
+  FIFO-порядок, переповнення, обхід по колу, `front()`, доступ за індексом `operator[]` (від найстарішого до найновішого),
+  `clear()`, структури й move-only типи, а також використання у `constexpr` (перевірка компілятором під час збірки);
+- `test_ring_history` (C++20, GoogleTest) — ковзне вікно 500 мс на базі `RingQueue`: порожнє вікно, наповнення,
+  витіснення найстаріших семплів, середній `bend` (у т.ч. від’ємні значення й округлення до нуля), піковий `swing`
+  із «забуванням» витісненого піку, `clear()`, C-фасад `ring_history_*` зі статичним вікном.
 
 Драйвер MPU6050 (`mpu6050.c`) окремо на ПК не тестується — він лише читає регістри через `i2c1`.
 Старі команди ручного `gcc build/test_*` більше не потрібні, але окремі тести можна запускати так:
@@ -184,9 +202,11 @@ CTest запускає 43 тести: 1 C-тест (`ssd1306`) і 42 тести 
 - `template <typename T, std::size_t Capacity> class ring::RingQueue` — кільцева черга фіксованої місткості;
 - сховище — `std::array<T, Capacity>` всередині обʼєкта, розмір відомий на етапі компіляції;
 - `push(const T&)` / `push(T&&)` повертають `false`, якщо черга повна (нічого не перезаписує);
-- `pop()` повертає `std::optional<T>` (`std::nullopt`, якщо порожня), `front()` — вказівник або `nullptr`;
+- `pop()` повертає `std::optional<T>` (`std::nullopt`, якщо порожня), `front()` — вказівник або `nullptr`,
+  `operator[](i)` — доступ за логічним порядком (`0` — найстаріший елемент);
 - `constexpr`/`noexcept`/`[[nodiscard]]`/`static_assert` — помилки ловляться ще під час компіляції;
-- поки що використовується лише в host-тестах; у прошивку його підключимо на етапі RTOS (черга ISR → задача).
+- уже використовується в прошивці: модуль `ring_history` зберігає в `RingQueue` останні 25 семплів (500 мс)
+  для середнього `bend` і пікового `swing`; у RTOS черга стане в пригоді для передачі подій ISR → задача.
 
 ### C++-модулі `ring_input`, `ring_rep`, `ring_game`, `ring_motion`
 
@@ -195,7 +215,8 @@ CTest запускає 43 тести: 1 C-тест (`ssd1306`) і 42 тести 
 - `ring_input.{h,hpp,cpp}` — `ring::Input` (`RingInput`), `ring::State` (`RingState`), `ring::input_init/input_update/state_name`;
 - `ring_rep.{h,hpp,cpp}` — `ring::RepCounter`, `ring::Event`, `ring::rep_init/rep_update/event_name`;
 - `ring_game.{h,hpp,cpp}` — `ring::Game`, `ring::GameResult`, `ring::game_init/game_update/game_charge_percent/game_time_left_ms`;
-- `ring_motion.{h,hpp,cpp}` — `ring::Motion`, `ring::motion_update/motion_swing_dps`.
+- `ring_history.{h,hpp,cpp}` — `ring::History` (`RingQueue<HistorySample, 25>`), `ring::history_push/clear/size/average_bend/peak_swing`,
+  статичне вікно в `.bss` і C-фасад `ring_history_reset/add/count/avg_bend/peak_swing`.
 
 Спільне для них:
 - C++ API в `namespace ring` (`inline constexpr` константи, посилання замість вказівників, `const`, `noexcept`,
@@ -211,8 +232,9 @@ CTest запускає 43 тести: 1 C-тест (`ssd1306`) і 42 тести 
 
 ### Безперервна інтеграція (GitHub Actions)
 
-`.github/workflows/ci.yml` після кожного `push`/`pull request` запускає дві задачі:
-- `host-tests` — `cmake -B build_host -G Ninja`, збірка й `ctest`;
+`.github/workflows/ci.yml` після кожного `push`/`pull request` запускає три задачі:
+- `host-tests` — `cmake -B build_host -G Ninja`, збірка й `ctest` (52 тести);
+- `sanitizers` — ті самі тести з `-DRING_SANITIZE=ON` (AddressSanitizer + UndefinedBehaviorSanitizer);
 - `arm-firmware` — завантажує офіційний ARM GNU Toolchain `13.2.rel1` (у ньому є `arm-none-eabi-g++`) і збирає `build_arm/firmware.elf`.
 
 ## Структура
@@ -223,7 +245,8 @@ CTest запускає 43 тести: 1 C-тест (`ssd1306`) і 42 тести 
 | `firmware/Core/ring_rep.{h,hpp,cpp}` | C++20: події `SQUEEZE_START/END`, лічильник повторень + C-обгортка |
 | `firmware/Core/ring_game.{h,hpp,cpp}` | C++20: гра заряд/атака, захист, раунд, цілі + C-обгортка |
 | `firmware/Core/ring_motion.{h,hpp,cpp}` | Чиста логіка руху на C++20 + C-обгортка: нахил, swing, удари/cooldown |
-| `firmware/Core/ring_queue.hpp` | C++20 кільцева черга фіксованої місткості (host-тести) |
+| `firmware/Core/ring_queue.hpp` | C++20 кільцева черга фіксованої місткості (використовується в `ring_history`) |
+| `firmware/Core/ring_history.{h,hpp,cpp}` | C++20: ковзне вікно 500 мс на `RingQueue` (середній bend, піковий swing) + C-фасад |
 | `firmware/Core/main.c` | Калібрування, цикл опитування, UART, OLED, LED, IMU |
 | `firmware/Drivers/stm32f103_hal_bare.{c,h}` | GPIO, ADC1, USART1, SysTick, WFI |
 | `firmware/Drivers/i2c1.{c,h}` | I2C1 на PB6/PB7, 100 кГц |
@@ -231,7 +254,7 @@ CTest запускає 43 тести: 1 C-тест (`ssd1306`) і 42 тести 
 | `firmware/Drivers/mpu6050.{c,h}` | Драйвер MPU6050: init (WHO_AM_I, wake, ±2g/±250°/s), burst-читання |
 | `firmware/Drivers/stm32f103_regs.h` | Регістри STM32F103 |
 | `startup_stm32f103xb.s`, `linker.ld` | Старт і карта пам’яті |
-| `tests/test_ssd1306.c`, `tests/test_ring_{input,rep,game,motion,queue}.cpp` | Host-тести (CTest + GoogleTest) |
+| `tests/test_ssd1306.c`, `tests/test_ring_{input,rep,game,motion,history,queue}.cpp` | Host-тести (CTest + GoogleTest) |
 | `.github/workflows/ci.yml` | CI: host-тести + ARM-збірка |
 | `wokwi/` | Конфіг і схема Wokwi |
 
@@ -244,5 +267,5 @@ CTest запускає 43 тести: 1 C-тест (`ssd1306`) і 42 тести 
 ## Наступні етапи
 
 1. Додати удари/нахил у логіку гри (`ring_game`): `STRIKE` як атака за очками, нахил як множник/напрямок.
-2. `RingQueue` → застосувати в логіці (історія семплів) і додати тести з ASan/UBSan.
+2. Додати `clang-format` / `clang-tidy` (або `cppcheck`) у CI та (опційно) покриття тестами gcov/lcov.
 3. Перехід на STM32CubeMX + HAL/LL/CMSIS і FreeRTOS (задачі, черги, ISR → задача) — див. `docs/ROADMAP.md`.

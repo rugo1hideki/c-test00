@@ -36,7 +36,7 @@ target_link_libraries(test_ring_queue PRIVATE GTest::gtest_main)
 gtest_discover_tests(test_ring_queue)
 
 # These .cpp files are the real firmware modules (also linked into firmware.elf).
-foreach(module ring_input ring_rep ring_game ring_motion)
+foreach(module ring_input ring_rep ring_game ring_motion ring_history)
     add_ring_test(${module} test_${module}.cpp ${CORE_DIR}/${module}.cpp)
     target_compile_options(test_${module} PRIVATE -Wconversion)
     target_link_libraries(test_${module} PRIVATE GTest::gtest_main)

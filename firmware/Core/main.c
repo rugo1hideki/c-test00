@@ -1,6 +1,7 @@
 #include "i2c1.h"
 #include "mpu6050.h"
 #include "ring_game.h"
+#include "ring_history.h"
 #include "ring_input.h"
 #include "ring_motion.h"
 #include "ring_rep.h"
@@ -173,6 +174,7 @@ int main(void) {
     ring_rep_init(&reps);
     ring_game_init(&game, now);
     ring_motion_init(&motion);
+    ring_history_reset();
 
     uart1_write_str("Calibrated neutral ADC=");
     uart1_write_uint(center_raw);
@@ -223,6 +225,10 @@ int main(void) {
                         }
                     }
                 }
+
+                /* 500 ms sliding window: average bend and peak swing. */
+                ring_history_add(ring.bend,
+                                 (uint16_t)(imu_ok ? ring_motion_swing_dps(&motion) : 0U));
 
                 if (ring.state_changed) {
                     uart1_write_str("EVENT: -> ");
@@ -304,6 +310,10 @@ int main(void) {
             uart1_write_uint(ring_motion_swing_dps(&motion));
             uart1_write_str("dps str=");
             uart1_write_uint(motion.strikes);
+            uart1_write_str(" avgBend=");
+            uart1_write_int(ring_history_avg_bend());
+            uart1_write_str(" peakSwing=");
+            uart1_write_uint(ring_history_peak_swing());
             uart1_write_str("\r\n");
         }
 

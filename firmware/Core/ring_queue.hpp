@@ -87,6 +87,14 @@ public:
         return empty() ? nullptr : &storage_[head_];
     }
 
+    /**
+     * Access by logical order: 0 is the oldest item, size() - 1 the newest.
+     * Precondition: index < size() (no exceptions on the MCU, so no bounds throw).
+     */
+    [[nodiscard]] constexpr const T& operator[](size_type index) const noexcept {
+        return storage_[(head_ + index) % Capacity];
+    }
+
     constexpr void clear() noexcept {
         head_ = 0U;
         tail_ = 0U;

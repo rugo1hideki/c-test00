@@ -23,6 +23,7 @@ if(CMAKE_CROSSCOMPILING)
         firmware/Core/ring_rep.cpp
         firmware/Core/ring_game.cpp
         firmware/Core/ring_motion.cpp
+        firmware/Core/ring_history.cpp
         firmware/Drivers/stm32f103_hal_bare.c
         firmware/Drivers/i2c1.c
         firmware/Drivers/ssd1306.c
@@ -72,5 +73,15 @@ if(CMAKE_CROSSCOMPILING)
     )
 else()
     enable_testing()
+    # Optional sanitizer build for host tests: cmake -DRING_SANITIZE=ON ...
+    option(RING_SANITIZE "Build host tests with AddressSanitizer and UndefinedBehaviorSanitizer" OFF)
+    if(RING_SANITIZE)
+        add_compile_options(
+            -fsanitize=address,undefined
+            -fno-omit-frame-pointer
+            -fno-sanitize-recover=all
+        )
+        add_link_options(-fsanitize=address,undefined)
+    endif()
     add_subdirectory(tests)
 endif()

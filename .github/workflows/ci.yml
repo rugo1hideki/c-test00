@@ -21,6 +21,21 @@ jobs:
       - name: Run host tests
         run: ctest --test-dir build_host --output-on-failure
 
+  sanitizers:
+    name: Host tests (ASan + UBSan)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Configure sanitized host build
+        run: cmake -B build_san -G Ninja -DCMAKE_BUILD_TYPE=Debug -DRING_SANITIZE=ON
+
+      - name: Build sanitized tests
+        run: cmake --build build_san
+
+      - name: Run sanitized tests
+        run: ctest --test-dir build_san --output-on-failure
+
   arm-firmware:
     name: Firmware build (STM32F103)
     runs-on: ubuntu-latest

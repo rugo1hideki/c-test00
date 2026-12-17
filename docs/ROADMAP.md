@@ -17,7 +17,7 @@
 
 - [x] Переписати `ring_motion` на C++20 (`ring_motion.hpp/.cpp`) + GoogleTest; C-обгортка для `main.c`, збірка ARM з `-fno-exceptions -fno-rtti`.
 - [x] Переписати `ring_input`, `ring_rep`, `ring_game` на C++20 (C++ ядро + `extern "C"` обгортка) + GoogleTest.
-- [ ] `RingQueue` → застосувати в логіці (історія семплів) і додати тести з ASan/UBSan.
+- [x] `RingQueue` → застосувати в логіці (`ring_history`: історія семплів 500 мс) і додати тести з ASan/UBSan (окрема задача CI `sanitizers`, `-DRING_SANITIZE=ON`).
 - [ ] Розібратися з `constexpr`, `std::optional`, `std::span`, move-семантикою, `noexcept`.
 - [ ] Додати `clang-format` / `clang-tidy` (або `cppcheck`) у CI.
 - [ ] (Опційно) Покриття коду тестами (gcov/lcov) для host-збірки.

@@ -82,6 +82,22 @@ TEST(RingQueue, FrontPeeksWithoutRemoving) {
     EXPECT_EQ(*first, 8);
 }
 
+TEST(RingQueue, IndexAccessFollowsLogicalOrderAcrossWrap) {
+    ring::RingQueue<int, 4> q;
+    EXPECT_TRUE(q.push(1));
+    EXPECT_TRUE(q.push(2));
+    EXPECT_TRUE(q.push(3));
+    EXPECT_EQ(q.pop(), 1);
+    EXPECT_TRUE(q.push(4));  // storage now: [4, 2, 3, _], head_ = 1
+    EXPECT_TRUE(q.push(5));  // full: logical order is 2, 3, 4, 5
+
+    ASSERT_EQ(q.size(), 4U);
+    EXPECT_EQ(q[0], 2);
+    EXPECT_EQ(q[1], 3);
+    EXPECT_EQ(q[2], 4);
+    EXPECT_EQ(q[3], 5);
+}
+
 TEST(RingQueue, ClearEmptiesTheQueue) {
     ring::RingQueue<int, 4> q;
     EXPECT_TRUE(q.push(1));
@@ -134,7 +150,7 @@ constexpr bool compile_time_check() {
     if (!q.push(10) || !q.push(20) || q.push(30)) {
         return false;
     }
-    if ((q.size() != 2U) || !q.full()) {
+    if ((q.size() != 2U) || !q.full() || (q[0] != 10) || (q[1] != 20)) {
         return false;
     }
     const auto first = q.pop();
