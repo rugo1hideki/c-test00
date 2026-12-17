@@ -230,11 +230,25 @@ ctest --test-dir build_san --output-on-failure
 - у `ring_game_init` поля заповнюються явно: агрегатне `Game{}` могло перетворитися на виклик `memset`,
   якого без libc немає (лінкер це зловив — гарний приклад, чому `-nostdlib` треба перевіряти збіркою ARM).
 
+### Форматування та статичний аналіз
+
+- `.clang-format` — стиль проєкту (4 пробіли, 100 колонок, дужки «приєднані», `case` з відступом).
+  Перевірка: `clang-format --dry-run --Werror <файли>`; виправлення: `clang-format -i <файли>`.
+  У CI задача `format` перевіряє всі відстежувані `*.c/*.h/*.cpp/*.hpp`.
+- `.clang-tidy` — набір перевірок `bugprone-*`, `clang-analyzer-*`, `modernize-*`, `performance-*`, `portability-*`
+  (без шумних правил на кшталт trailing return type чи C-масивів) для C++ логіки й тестів. Локально після
+  `cmake -B build_host`:
+  `clang-tidy -p build_host --warnings-as-errors='*' firmware/Core/ring_game.cpp` (або будь-який інший файл зі списку).
+  У CI задача `tidy` проганяє всі `firmware/Core/ring_*.cpp` і `tests/test_ring_*.cpp`; якщо є зауваження,
+  вони дублюються в Summary запуску.
+
 ### Безперервна інтеграція (GitHub Actions)
 
-`.github/workflows/ci.yml` після кожного `push`/`pull request` запускає три задачі:
+`.github/workflows/ci.yml` після кожного `push`/`pull request` запускає п'ять задач:
 - `host-tests` — `cmake -B build_host -G Ninja`, збірка й `ctest` (52 тести);
 - `sanitizers` — ті самі тести з `-DRING_SANITIZE=ON` (AddressSanitizer + UndefinedBehaviorSanitizer);
+- `format` — перевірка `clang-format --dry-run --Werror`;
+- `tidy` — статичний аналіз `clang-tidy --warnings-as-errors='*'` для C++ логіки й тестів;
 - `arm-firmware` — завантажує офіційний ARM GNU Toolchain `13.2.rel1` (у ньому є `arm-none-eabi-g++`) і збирає `build_arm/firmware.elf`.
 
 ## Структура
@@ -267,5 +281,5 @@ ctest --test-dir build_san --output-on-failure
 ## Наступні етапи
 
 1. Додати удари/нахил у логіку гри (`ring_game`): `STRIKE` як атака за очками, нахил як множник/напрямок.
-2. Додати `clang-format` / `clang-tidy` (або `cppcheck`) у CI та (опційно) покриття тестами gcov/lcov.
+2. (Опційно) Покриття тестами gcov/lcov для host-збірки.
 3. Перехід на STM32CubeMX + HAL/LL/CMSIS і FreeRTOS (задачі, черги, ISR → задача) — див. `docs/ROADMAP.md`.

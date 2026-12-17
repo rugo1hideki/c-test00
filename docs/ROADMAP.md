@@ -19,7 +19,7 @@
 - [x] Переписати `ring_input`, `ring_rep`, `ring_game` на C++20 (C++ ядро + `extern "C"` обгортка) + GoogleTest.
 - [x] `RingQueue` → застосувати в логіці (`ring_history`: історія семплів 500 мс) і додати тести з ASan/UBSan (окрема задача CI `sanitizers`, `-DRING_SANITIZE=ON`).
 - [ ] Розібратися з `constexpr`, `std::optional`, `std::span`, move-семантикою, `noexcept`.
-- [ ] Додати `clang-format` / `clang-tidy` (або `cppcheck`) у CI.
+- [x] Додати `clang-format` / `clang-tidy` у CI (`.clang-format`, `.clang-tidy`, задачі `format` і `tidy`).
 - [ ] (Опційно) Покриття коду тестами (gcov/lcov) для host-збірки.
 
 ## Фаза 2. STM32 HAL/LL/CMSIS + переривання + DMA + FreeRTOS (3 місяці)
