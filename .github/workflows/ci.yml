@@ -48,9 +48,12 @@ jobs:
         run: cmake -B build_host -G Ninja -DCMAKE_BUILD_TYPE=Debug
 
       - name: Run clang-tidy on C++ logic and tests
+        shell: bash
         run: |
           clang-tidy --version
-          clang-tidy -p build_host --warnings-as-errors='*' \
+          : > tidy.log
+          status=0
+          for f in \
             firmware/Core/ring_input.cpp \
             firmware/Core/ring_rep.cpp \
             firmware/Core/ring_game.cpp \
@@ -62,6 +65,20 @@ jobs:
             tests/test_ring_game.cpp \
             tests/test_ring_motion.cpp \
             tests/test_ring_history.cpp
+          do
+            echo "== $f" >> tidy.log
+            clang-tidy -p build_host --warnings-as-errors='*' "$f" >> tidy.log 2>&1 || status=1
+          done
+          cat tidy.log
+          if [ "$status" -ne 0 ]; then
+            {
+              echo '### clang-tidy findings'
+              echo '```'
+              grep -E 'warning:|error:' tidy.log | head -n 80
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit "$status"
 
   sanitizers:
     name: Host tests (ASan + UBSan)

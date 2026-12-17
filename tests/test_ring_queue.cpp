@@ -138,9 +138,12 @@ TEST(RingQueue, SupportsMoveOnlyTypes) {
     ASSERT_NE(q.front(), nullptr);
     EXPECT_EQ(q.front()->value, 5);
 
-    auto first = q.pop();
-    ASSERT_TRUE(first.has_value());
-    EXPECT_EQ(first->value, 5);
+    const auto first = q.pop();
+    if (first.has_value()) {
+        EXPECT_EQ(first->value, 5);
+    } else {
+        ADD_FAILURE() << "pop() returned nullopt on a non-empty queue";
+    }
     EXPECT_FALSE(q.pop().has_value());
 }
 

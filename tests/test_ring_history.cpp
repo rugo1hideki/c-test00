@@ -40,7 +40,7 @@ TEST(RingHistory, FullWindowDropsOldestSamples) {
 
     /* 30 samples into a 25-slot window: logical indices 0..24 hold values 5..29. */
     for (std::uint16_t i = 0U; i < 30U; ++i) {
-        const std::int16_t bend = static_cast<std::int16_t>(-100 + i * 10);
+        const auto bend = static_cast<std::int16_t>(-100 + i * 10);
         ring::history_push(history, HistorySample{bend, static_cast<std::uint16_t>(i)});
     }
 
