@@ -4,6 +4,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /* Hold squeeze for up to this long to fully charge an attack. */
 #define RING_GAME_MAX_CHARGE_MS 1000U
 /* Shorter squeeze produces a miss instead of an attack. */
@@ -59,5 +63,9 @@ RingGameResult ring_game_update(RingGame *game, bool squeezing, bool pulling, ui
 
 uint32_t ring_game_charge_percent(const RingGame *game);
 uint32_t ring_game_time_left_ms(const RingGame *game);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* RING_GAME_H */

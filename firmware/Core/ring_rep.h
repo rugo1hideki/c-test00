@@ -6,6 +6,10 @@
 
 #include "ring_input.h"
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 typedef enum {
     RING_EVENT_NONE = 0,
     RING_EVENT_SQUEEZE_START,
@@ -31,5 +35,9 @@ void ring_rep_init(RingRepCounter *counter);
 RingEvent ring_rep_update(RingRepCounter *counter, RingState state, uint32_t now_ms);
 
 const char *ring_event_name(RingEvent event);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* RING_REP_H */

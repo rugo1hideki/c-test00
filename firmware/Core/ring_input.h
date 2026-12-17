@@ -4,6 +4,10 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+#ifdef __cplusplus
+extern "C" {
+#endif
+
 /* Number of raw ADC samples averaged by the moving-average filter (power of 2). */
 #define RING_FILTER_WINDOW     8U
 
@@ -45,5 +49,9 @@ void ring_input_init(RingInput *input, uint16_t center_raw);
 void ring_input_update(RingInput *input, uint16_t raw);
 
 const char *ring_state_name(RingState state);
+
+#ifdef __cplusplus
+}
+#endif
 
 #endif /* RING_INPUT_H */

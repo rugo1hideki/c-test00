@@ -19,9 +19,9 @@ if(CMAKE_CROSSCOMPILING)
 
     add_executable(firmware.elf
         firmware/Core/main.c
-        firmware/Core/ring_input.c
-        firmware/Core/ring_rep.c
-        firmware/Core/ring_game.c
+        firmware/Core/ring_input.cpp
+        firmware/Core/ring_rep.cpp
+        firmware/Core/ring_game.cpp
         firmware/Core/ring_motion.cpp
         firmware/Drivers/stm32f103_hal_bare.c
         firmware/Drivers/i2c1.c

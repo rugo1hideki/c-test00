@@ -1,4 +1,4 @@
-# RingConController (STM32F103C8T6 Blue Pill — Bare-Metal C)
+# RingConController (STM32F103C8T6 Blue Pill — Bare-Metal, C + C++20)
 
 Навчальний проєкт: відтворення логіки Ring-Con (гнучкий контролер із Ring Fit Adventure) у симуляторі Wokwi.
 Залізо — STM32F103C8T6 Blue Pill, без HAL/CubeMX/libc, пряма робота з регістрами.
@@ -41,8 +41,10 @@ cmake --build build_arm
 ```
 
 Потрібні `arm-none-eabi-gcc`, `arm-none-eabi-g++`, `cmake`, `ninja`. Результат: `build_arm/firmware.elf`, `.bin`, `.hex`.
-Прошивка змішана: C для драйверів і `main.c`, C++20 для чистої логіки (`ring_motion.cpp`). C++ збирається з
-`-fno-exceptions -fno-rtti -fno-threadsafe-statics`, тому прошивка, як і раніше, лінкується з `-nostdlib` без libstdc++.
+Прошивка змішана: C11 для драйверів і `main.c`, C++20 для всієї чистої логіки (`ring_input.cpp`, `ring_rep.cpp`,
+`ring_game.cpp`, `ring_motion.cpp`). Кожен логічний модуль має C++ ядро в `namespace ring` і тонку `extern "C"` обгортку,
+тому `main.c` не змінювався. C++ збирається з `-fno-exceptions -fno-rtti -fno-threadsafe-statics`, тому прошивка,
+як і раніше, лінкується з `-nostdlib` без libstdc++ і без `memset`/libc.
 
 ## Запуск у Wokwi
 
@@ -150,13 +152,20 @@ cmake --build build_host
 ctest --test-dir build_host --output-on-failure
 ```
 
-CTest запускає 25 тестів: 4 C-тести (`ring_input`, `ring_rep`, `ring_game`, `ssd1306`),
-9 тестів GoogleTest для `ring_queue` і 12 тестів GoogleTest для `ring_motion`
-(кожен `TEST(...)` — окремий тест).
+CTest запускає 43 тести: 1 C-тест (`ssd1306`) і 42 тести GoogleTest —
+9 для `ring_queue`, 8 для `ring_input`, 5 для `ring_rep`, 8 для `ring_game`, 12 для `ring_motion`
+(кожен `TEST(...)` — окремий тест; GoogleTest-бінарники лінкують справжні `firmware/Core/*.cpp`, що йдуть у прошивку).
 
 Що перевіряється:
 - `test_ssd1306` підміняє `i2c1_write()` заглушкою, тому драйвер OLED перевіряється без заліза:
   розмір і порядок транзакцій, кадр 128x64, шрифт, вивід чисел (у т.ч. від’ємних), край екрана;
+- `test_ring_input` (C++20, GoogleTest) — ковзне середнє, відкидання сплеску, перерахунок ADC → `bend`,
+  вхід у `SQUEEZE`/`PULL` з гістерезисом 300/120, прямий перехід між станами, обмеження `bend`, назви станів,
+  `NULL`-аргументи C-обгортки;
+- `test_ring_rep` (C++20, GoogleTest) — події `SQUEEZE_START`/`SQUEEZE_END`, лічильник повторень, час утримання,
+  `PULL` не рахується, переповнення 32-бітного лічильника часу, назви подій, C-обгортка;
+- `test_ring_game` (C++20, GoogleTest) — заряд і атака 3..10 очок, промах при короткому натиску, межа 300 мс,
+  захист +2 очки, завершення раунду (програш/виграш), зростання рівня, скидання очок, C-обгортка;
 - `test_ring_motion` (C++20, GoogleTest, той самий `ring_motion.cpp`, що йде в прошивку) — чиста логіка руху:
   нахил ±500, шумовий поріг, межі, удари + cooldown, гістерезис (60/150 °/с), swing,
   `NULL`-аргументи C-обгортки та те, що C API коректно викликає C++ реалізацію;
@@ -179,32 +188,40 @@ CTest запускає 25 тестів: 4 C-тести (`ring_input`, `ring_rep`
 - `constexpr`/`noexcept`/`[[nodiscard]]`/`static_assert` — помилки ловляться ще під час компіляції;
 - поки що використовується лише в host-тестах; у прошивку його підключимо на етапі RTOS (черга ISR → задача).
 
-### C++-модуль `firmware/Core/ring_motion.{hpp,cpp}` (перший переписаний модуль логіки)
+### C++-модулі `ring_input`, `ring_rep`, `ring_game`, `ring_motion`
 
-`ring_motion` — приклад змішаного C/C++ у прошивці:
+Усі чотири модулі чистого логіки переписані на C++20 за одним зразком:
 
-- `ring_motion.hpp` — C++20 API: `namespace ring`, `ring::Motion` (це той самий `RingMotion` із C-заголовка),
-  `inline constexpr` пороги, `ring::motion_update(Motion&, const Mpu6050Sample&, std::uint32_t) noexcept`
-  і `ring::motion_swing_dps(const Motion&) noexcept`;
-- `ring_motion.cpp` — реалізація логіки на C++ (посилання замість вказівників, `const`, `constexpr`, відсутність ручних перевірок на `NULL`)
-  **плюс тонка C-обгортка `extern "C"`** (`ring_motion_init/update/swing_dps`), щоб `main.c` залишився на C без змін;
-- `ring_motion.h` і `mpu6050.h` мають `#ifdef __cplusplus extern "C"` — стандартна межа C/C++ ABI;
-- прошивка компілює `ring_motion.cpp` через `arm-none-eabi-g++` з `-fno-exceptions -fno-rtti -fno-threadsafe-statics`
-  і лінкується без libstdc++ (`-nostdlib`), що перевірено збіркою `build_arm/firmware.elf`.
+- `ring_input.{h,hpp,cpp}` — `ring::Input` (`RingInput`), `ring::State` (`RingState`), `ring::input_init/input_update/state_name`;
+- `ring_rep.{h,hpp,cpp}` — `ring::RepCounter`, `ring::Event`, `ring::rep_init/rep_update/event_name`;
+- `ring_game.{h,hpp,cpp}` — `ring::Game`, `ring::GameResult`, `ring::game_init/game_update/game_charge_percent/game_time_left_ms`;
+- `ring_motion.{h,hpp,cpp}` — `ring::Motion`, `ring::motion_update/motion_swing_dps`.
+
+Спільне для них:
+- C++ API в `namespace ring` (`inline constexpr` константи, посилання замість вказівників, `const`, `noexcept`,
+  `[[nodiscard]]`), реалізація — у `.cpp`;
+- тонка C-обгортка `extern "C"` у тому ж `.cpp` (`ring_input_init`, `ring_rep_update`, `ring_game_init`, ...),
+  щоб `main.c` залишився на C без змін; `NULL`-вказівники перевіряються і не призводять до падіння;
+- C-заголовки `ring_input.h`, `ring_rep.h`, `ring_game.h`, `ring_motion.h`, `mpu6050.h` мають
+  `#ifdef __cplusplus extern "C"` — стандартна межа C/C++ ABI;
+- прошивка компілює ці `.cpp` через `arm-none-eabi-g++` з `-fno-exceptions -fno-rtti -fno-threadsafe-statics`
+  і лінкується без libstdc++ (`-nostdlib`);
+- у `ring_game_init` поля заповнюються явно: агрегатне `Game{}` могло перетворитися на виклик `memset`,
+  якого без libc немає (лінкер це зловив — гарний приклад, чому `-nostdlib` треба перевіряти збіркою ARM).
 
 ### Безперервна інтеграція (GitHub Actions)
 
 `.github/workflows/ci.yml` після кожного `push`/`pull request` запускає дві задачі:
 - `host-tests` — `cmake -B build_host -G Ninja`, збірка й `ctest`;
-- `arm-firmware` — встановлює `gcc-arm-none-eabi` і збирає `build_arm/firmware.elf`.
+- `arm-firmware` — завантажує офіційний ARM GNU Toolchain `13.2.rel1` (у ньому є `arm-none-eabi-g++`) і збирає `build_arm/firmware.elf`.
 
 ## Структура
 
 | Файл | Призначення |
 |------|-------------|
-| `firmware/Core/ring_input.{c,h}` | Ковзне середнє, ADC → згин → стан з гістерезисом |
-| `firmware/Core/ring_rep.{c,h}` | Події `SQUEEZE_START/END`, лічильник повторень |
-| `firmware/Core/ring_game.{c,h}` | Гра: заряд/атака, захист, раунд, цілі |
+| `firmware/Core/ring_input.{h,hpp,cpp}` | C++20: ковзне середнє, ADC → згин → стан з гістерезисом + C-обгортка |
+| `firmware/Core/ring_rep.{h,hpp,cpp}` | C++20: події `SQUEEZE_START/END`, лічильник повторень + C-обгортка |
+| `firmware/Core/ring_game.{h,hpp,cpp}` | C++20: гра заряд/атака, захист, раунд, цілі + C-обгортка |
 | `firmware/Core/ring_motion.{h,hpp,cpp}` | Чиста логіка руху на C++20 + C-обгортка: нахил, swing, удари/cooldown |
 | `firmware/Core/ring_queue.hpp` | C++20 кільцева черга фіксованої місткості (host-тести) |
 | `firmware/Core/main.c` | Калібрування, цикл опитування, UART, OLED, LED, IMU |
@@ -214,7 +231,7 @@ CTest запускає 25 тестів: 4 C-тести (`ring_input`, `ring_rep`
 | `firmware/Drivers/mpu6050.{c,h}` | Драйвер MPU6050: init (WHO_AM_I, wake, ±2g/±250°/s), burst-читання |
 | `firmware/Drivers/stm32f103_regs.h` | Регістри STM32F103 |
 | `startup_stm32f103xb.s`, `linker.ld` | Старт і карта пам’яті |
-| `tests/test_*.c`, `tests/test_ring_queue.cpp`, `tests/test_ring_motion.cpp` | Host-тести логіки (CTest + GoogleTest) |
+| `tests/test_ssd1306.c`, `tests/test_ring_{input,rep,game,motion,queue}.cpp` | Host-тести (CTest + GoogleTest) |
 | `.github/workflows/ci.yml` | CI: host-тести + ARM-збірка |
 | `wokwi/` | Конфіг і схема Wokwi |
 
@@ -226,6 +243,6 @@ CTest запускає 25 тестів: 4 C-тести (`ring_input`, `ring_rep`
 
 ## Наступні етапи
 
-1. Переписати решту чистої логіки (`ring_input`, `ring_rep`, `ring_game`) на C++20 з GoogleTest-тестами.
-2. Додати удари/нахил у логіку гри (`ring_game`): `STRIKE` як атака за очками, нахил як множник/напрямок.
+1. Додати удари/нахил у логіку гри (`ring_game`): `STRIKE` як атака за очками, нахил як множник/напрямок.
+2. `RingQueue` → застосувати в логіці (історія семплів) і додати тести з ASan/UBSan.
 3. Перехід на STM32CubeMX + HAL/LL/CMSIS і FreeRTOS (задачі, черги, ISR → задача) — див. `docs/ROADMAP.md`.

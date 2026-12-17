@@ -25,15 +25,9 @@ function(add_ring_test name)
     target_compile_options(test_${name} PRIVATE ${RING_WARNINGS})
 endfunction()
 
-# Existing plain-C logic tests (self-contained assert-based executables).
-add_ring_test(ring_input test_ring_input.c ${CORE_DIR}/ring_input.c)
-add_ring_test(ring_rep   test_ring_rep.c   ${CORE_DIR}/ring_rep.c)
-add_ring_test(ring_game  test_ring_game.c  ${CORE_DIR}/ring_game.c)
-add_ring_test(ssd1306    test_ssd1306.c    ${DRIVERS_DIR}/ssd1306.c)
-
-foreach(c_test ring_input ring_rep ring_game ssd1306)
-    add_test(NAME ${c_test} COMMAND test_${c_test})
-endforeach()
+# Plain-C driver test (self-contained assert-based executable).
+add_ring_test(ssd1306 test_ssd1306.c ${DRIVERS_DIR}/ssd1306.c)
+add_test(NAME ssd1306 COMMAND test_ssd1306)
 
 # C++20 logic modules with GoogleTest: every TEST(...) becomes a CTest case.
 add_ring_test(ring_queue test_ring_queue.cpp)
@@ -41,8 +35,10 @@ target_compile_options(test_ring_queue PRIVATE -Wconversion)
 target_link_libraries(test_ring_queue PRIVATE GTest::gtest_main)
 gtest_discover_tests(test_ring_queue)
 
-# ring_motion.cpp is the real firmware module (also linked into firmware.elf).
-add_ring_test(ring_motion test_ring_motion.cpp ${CORE_DIR}/ring_motion.cpp)
-target_compile_options(test_ring_motion PRIVATE -Wconversion)
-target_link_libraries(test_ring_motion PRIVATE GTest::gtest_main)
-gtest_discover_tests(test_ring_motion)
+# These .cpp files are the real firmware modules (also linked into firmware.elf).
+foreach(module ring_input ring_rep ring_game ring_motion)
+    add_ring_test(${module} test_${module}.cpp ${CORE_DIR}/${module}.cpp)
+    target_compile_options(test_${module} PRIVATE -Wconversion)
+    target_link_libraries(test_${module} PRIVATE GTest::gtest_main)
+    gtest_discover_tests(test_${module})
+endforeach()

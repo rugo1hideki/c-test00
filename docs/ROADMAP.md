@@ -10,13 +10,13 @@
 - [x] GoogleTest для C++ модулів (`tests/test_ring_queue.cpp`).
 - [x] GitHub Actions: `host-tests` + `arm-firmware` (`.github/workflows/ci.yml`).
 - [x] Перший C++20 модуль: `firmware/Core/ring_queue.hpp`.
-- [ ] Створити GitHub-репозиторій і зробити `git push`.
-- [ ] Перевірити, що обидві задачі CI зелені на GitHub.
+- [x] Створити GitHub-репозиторій і зробити `git push`.
+- [x] Перевірити, що обидві задачі CI зелені на GitHub.
 
 ## Фаза 1. C та сучасний C++ (2–3 місяці)
 
 - [x] Переписати `ring_motion` на C++20 (`ring_motion.hpp/.cpp`) + GoogleTest; C-обгортка для `main.c`, збірка ARM з `-fno-exceptions -fno-rtti`.
-- [ ] Переписати `ring_input`, `ring_rep`, `ring_game` на C++20 (за тим самим зразком: C++ ядро + `extern "C"` обгортка).
+- [x] Переписати `ring_input`, `ring_rep`, `ring_game` на C++20 (C++ ядро + `extern "C"` обгортка) + GoogleTest.
 - [ ] `RingQueue` → застосувати в логіці (історія семплів) і додати тести з ASan/UBSan.
 - [ ] Розібратися з `constexpr`, `std::optional`, `std::span`, move-семантикою, `noexcept`.
 - [ ] Додати `clang-format` / `clang-tidy` (або `cppcheck`) у CI.
