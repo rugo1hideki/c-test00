@@ -136,8 +136,9 @@ TEST(RingInput, StateNames) {
     EXPECT_STREQ(ring::state_name(RING_STATE_NEUTRAL), "NEUTRAL");
     EXPECT_STREQ(ring::state_name(RING_STATE_SQUEEZE), "SQUEEZE");
     EXPECT_STREQ(ring::state_name(RING_STATE_PULL), "PULL");
-    volatile int unknown = 99; /* runtime value: avoids -Wconversion on the cast */
-    EXPECT_STREQ(ring::state_name(static_cast<RingState>(unknown)), "UNKNOWN");
+    /* 3 is valid for this enum's range (0..3) but is not a named state. */
+    const auto unknown = static_cast<RingState>(3);
+    EXPECT_STREQ(ring::state_name(unknown), "UNKNOWN");
 }
 
 TEST(RingInput, CApiForwardsToCppImplementation) {

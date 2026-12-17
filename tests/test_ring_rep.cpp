@@ -62,8 +62,9 @@ TEST(RingRep, EventNames) {
     EXPECT_STREQ(ring::event_name(RING_EVENT_SQUEEZE_START), "SQUEEZE_START");
     EXPECT_STREQ(ring::event_name(RING_EVENT_SQUEEZE_END), "SQUEEZE_END");
     EXPECT_STREQ(ring::event_name(RING_EVENT_NONE), "NONE");
-    volatile int unknown = 99; /* runtime value: avoids -Wconversion on the cast */
-    EXPECT_STREQ(ring::event_name(static_cast<RingEvent>(unknown)), "NONE");
+    /* 3 is valid for this enum's range (0..3) but is not a named event. */
+    const auto unknown = static_cast<RingEvent>(3);
+    EXPECT_STREQ(ring::event_name(unknown), "NONE");
 }
 
 TEST(RingRep, CApiForwardsToCppImplementation) {
